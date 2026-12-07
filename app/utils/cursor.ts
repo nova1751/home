@@ -24,8 +24,7 @@ const cursorInit = () => {
   let frame = 0;
 
   const move = ({ x, y }: Point) => {
-    cursor.style.left = `${x}px`;
-    cursor.style.top = `${y}px`;
+    cursor.style.translate = `${x}px ${y}px`;
   };
 
   const render = () => {

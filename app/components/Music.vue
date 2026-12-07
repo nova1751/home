@@ -16,14 +16,14 @@
     </div>
     <div class="control">
       <button type="button" aria-label="上一首" @click="changeMusicIndex(0)">
-        <go-start theme="filled" size="30" fill="#efefef" aria-hidden="true" />
+        <Icon :icon="IconGoStart" :size="30" color="#efefef" aria-hidden="true" />
       </button>
       <button type="button" class="state" :aria-label="store.playerState ? '暂停' : '播放'" @click="changePlayState">
-        <play-one v-show="!store.playerState" theme="filled" size="50" fill="#efefef" aria-hidden="true" />
-        <pause v-show="store.playerState" theme="filled" size="50" fill="#efefef" aria-hidden="true" />
+        <Icon v-show="!store.playerState" :icon="IconPlayOne" :size="50" color="#efefef" aria-hidden="true" />
+        <Icon v-show="store.playerState" :icon="IconPause" :size="50" color="#efefef" aria-hidden="true" />
       </button>
       <button type="button" aria-label="下一首" @click="changeMusicIndex(1)">
-        <go-end theme="filled" size="30" fill="#efefef" aria-hidden="true" />
+        <Icon :icon="IconGoEnd" :size="30" color="#efefef" aria-hidden="true" />
       </button>
     </div>
     <div class="menu">
@@ -43,69 +43,91 @@
       </div>
       <div v-show="volumeShow && !store.musicLoadFailed && !store.musicRetrying" class="volume">
         <div class="icon">
-          <volume-mute v-if="volumeNum == 0" theme="filled" size="24" fill="#efefef" aria-hidden="true" />
-          <volume-small
-            v-else-if="volumeNum > 0 && volumeNum < 0.7"
-            theme="filled"
-            size="24"
-            fill="#efefef"
+          <Icon
+            :icon="volumeNum === 0 ? IconVolumeMute : volumeNum < 0.7 ? IconVolumeSmall : IconVolumeNotice"
+            :size="24"
+            color="#efefef"
             aria-hidden="true"
           />
-          <volume-notice v-else theme="filled" size="24" fill="#efefef" aria-hidden="true" />
         </div>
-        <ClientOnly>
-          <el-slider v-model="volumeNum" aria-label="音量" :show-tooltip="false" :min="0" :max="1" :step="0.01" />
-        </ClientOnly>
+        <input
+          v-model.number="volumeNum"
+          type="range"
+          class="volume-slider"
+          aria-label="音量"
+          min="0"
+          max="1"
+          step="0.01"
+          :style="{ '--fill': `${Math.round(volumeNum * 100)}%` }"
+        />
       </div>
     </div>
   </div>
   <!-- 音乐列表弹窗 -->
-  <ClientOnly>
-    <Teleport to="#teleports">
-      <Transition name="fade">
-        <div v-show="store.musicListShow" class="music-list" @click="store.musicListShow = false">
-          <Transition name="playlist-zoom">
-            <div v-show="store.musicListShow" class="list" @click.stop>
-              <button
-                class="close"
-                type="button"
-                aria-label="关闭音乐列表"
-                @click="store.musicListShow = false"
-              >
-                <close-one theme="filled" size="28" fill="#ffffff60" aria-hidden="true" />
-              </button>
-              <Player
-                ref="playerRef"
-                :song-api="playerData.api"
-                :song-fallback-api="config.songFallbackApi"
-                :song-server="playerData.server"
-                :song-type="playerData.type"
-                :song-id="playerData.id"
-                list-folded
-                :volume="volumeNum"
-              />
+  <Teleport to="#teleports">
+    <Transition name="fade">
+      <div v-show="store.musicListShow" class="music-list" @click="store.musicListShow = false">
+        <Transition name="playlist-zoom">
+          <div v-show="store.musicListShow" class="list" @click.stop>
+            <button
+              class="close"
+              type="button"
+              aria-label="关闭音乐列表"
+              @click="store.musicListShow = false"
+            >
+              <Icon :icon="IconCloseOne" :size="28" color="#ffffff60" aria-hidden="true" />
+            </button>
+            <div v-if="!store.musicIsOk" class="list-state" role="status" aria-live="polite">
+              <p class="list-status">{{ playerStatus }}</p>
+              <div v-if="store.musicLoadFailed && !store.musicRetrying" class="list-actions">
+                <button
+                  type="button"
+                  class="list-action"
+                  aria-label="重新加载音乐"
+                  @click="playerRef?.retryLoad()"
+                >重试</button>
+                <a
+                  v-if="musicFallbackLink"
+                  class="list-action"
+                  :href="musicFallbackLink"
+                  target="_blank"
+                  rel="noopener"
+                >打开原音乐链接</a>
+              </div>
             </div>
-          </Transition>
-        </div>
-      </Transition>
-    </Teleport>
-  </ClientOnly>
+            <Player
+              ref="playerRef"
+              :song-api="playerData.api"
+              :song-fallback-api="config.songFallbackApi"
+              :song-server="playerData.server"
+              :song-type="playerData.type"
+              :song-id="playerData.id"
+              list-folded
+              :volume="volumeNum"
+            />
+          </div>
+        </Transition>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import {
-  GoStart,
-  PlayOne,
-  Pause,
-  GoEnd,
-  CloseOne,
-  VolumeMute,
-  VolumeSmall,
-  VolumeNotice,
-} from "@icon-park/vue-next";
+  IconCloseOne,
+  IconGoEnd,
+  IconGoStart,
+  IconPause,
+  IconPlayOne,
+  IconVolumeMute,
+  IconVolumeNotice,
+  IconVolumeSmall,
+} from "~/utils/icons-lazy";
+import siteLinks from "~/assets/data/siteLinks.json";
 
 const store = useMainStore();
 const config = useRuntimeConfig().public;
+const musicFallbackLink = siteLinks.find((item) => item.name === "音乐")?.link ?? "";
 
 // 音量条数据
 const volumeHovered = ref(false);
@@ -127,7 +149,7 @@ const volumeNum = computed({
 
 // 播放列表数据
 const playerRef = ref<{
-  playToggle: () => void;
+  playToggle: () => boolean;
   changeVolume: (value: number) => void;
   changeSong: (type: number) => void;
   showList: () => void;
@@ -156,9 +178,11 @@ watch(
   { flush: "post" },
 );
 
-// 音乐播放暂停
+// 音乐播放暂停：若播放器实例仍在加载，登记待播放请求，待 Player 挂载就绪后再消费
 const changePlayState = () => {
-  playerRef.value?.playToggle();
+  if (!playerRef.value?.playToggle()) {
+    if (!store.musicLoadFailed) store.pendingPlayToggle = true;
+  }
 };
 
 // 音乐上下曲
@@ -168,9 +192,8 @@ const changeMusicIndex = (type: number) => {
 
 // 空格键播放 / 暂停
 const onKeydown = (e: KeyboardEvent) => {
-  if (!store.musicIsOk || e.code !== "Space" || e.repeat) return;
-  const target = e.target as HTMLElement | null;
-  if (target?.closest("input, textarea, select, button, [contenteditable='true']")) return;
+  if (shouldIgnorePlayShortcut(e, store)) return;
+  if (store.musicLoadFailed && !store.musicIsOk) return;
   e.preventDefault();
   changePlayState();
 };
@@ -211,23 +234,17 @@ watch(volumeNum, (value) => {
       font: inherit;
       padding: 2px 8px;
       border-radius: 6px;
-      margin: 0px 6px;
+      margin: 0 6px;
       text-overflow: ellipsis;
       overflow-x: hidden;
       white-space: nowrap;
       transition: background-color 0.3s;
-      &:hover {
-        background: #ffffff4d;
-      }
-      &:focus-visible {
-        outline: 2px solid currentColor;
-        outline-offset: 2px;
-      }
+      &:hover { background: #ffffff4d; }
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     }
   }
   .control {
     display: flex;
-    flex-direction: row;
     align-items: center;
     justify-content: space-evenly;
     width: 100%;
@@ -240,37 +257,16 @@ watch(volumeNum, (value) => {
       background: transparent;
       color: inherit;
       cursor: pointer;
-      &:focus-visible {
-        outline: 2px solid currentColor;
-        outline-offset: 2px;
-        border-radius: 6px;
-      }
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
     }
-    .state {
-      .i-icon {
-        width: 50px;
-        height: 50px;
-        display: block;
-      }
-    }
+    .state .i-icon { width: 50px; height: 50px; }
     .i-icon {
       width: 36px;
       height: 36px;
-      display: flex;
       border-radius: 6px;
-      align-items: center;
-      justify-content: center;
-      border-radius: 6px;
-      transform: scale(1);
-      transition:
-        transform 0.3s,
-        background-color 0.3s;
-      &:hover {
-        background: #ffffff33;
-      }
-      &:active {
-        transform: scale(0.95);
-      }
+      transition: transform 0.3s, background-color 0.3s;
+      &:hover { background: #ffffff33; }
+      &:active { transform: scale(0.95); }
     }
   }
   .menu {
@@ -304,13 +300,8 @@ watch(volumeNum, (value) => {
         cursor: pointer;
         font: inherit;
         transition: background-color 0.3s;
-        &:hover {
-          background: #ffffff4d;
-        }
-        &:focus-visible {
-          outline: 2px solid currentColor;
-          outline-offset: 2px;
-        }
+        &:hover { background: #ffffff4d; }
+        &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
       }
     }
     .volume {
@@ -318,38 +309,43 @@ watch(volumeNum, (value) => {
       padding: 0 12px;
       display: flex;
       align-items: center;
-      flex-direction: row;
+      gap: 12px;
       animation: fade 0.3s;
-      .icon {
+      .volume-slider {
+        flex: 1;
+        height: 6px;
         margin-right: 12px;
-        span {
-          width: 24px;
-          height: 24px;
-          display: block;
+        border-radius: 999px;
+        appearance: none;
+        background: linear-gradient(to right, #efefef var(--fill, 70%), #ffffff40 var(--fill, 70%));
+        cursor: pointer;
+        &::-webkit-slider-thumb {
+          appearance: none;
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          border: 2px solid #efefef;
+          background: #fff;
+          transition: transform 0.2s;
         }
-      }
-      :deep(*) {
-        transition: none;
-      }
-      :deep(.el-slider__button) {
-        transition: 0.3s;
-      }
-      .el-slider {
-        margin-right: 12px;
-        --el-slider-main-bg-color: #efefef;
-        --el-slider-runway-bg-color: #ffffff40;
-        --el-slider-button-size: 16px;
+        &::-moz-range-thumb {
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          border: 2px solid #efefef;
+          background: #fff;
+          transition: transform 0.2s;
+        }
+        &:hover::-webkit-slider-thumb { transform: scale(1.15); }
+        &:hover::-moz-range-thumb { transform: scale(1.15); }
+        &:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
       }
     }
   }
 }
 .music-list {
   position: fixed;
-  top: 0;
-  left: 0;
-  margin: auto;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   background-color: #00000080;
   backdrop-filter: blur(20px);
   z-index: 1;
@@ -375,23 +371,51 @@ watch(volumeNum, (value) => {
       right: 12px;
       width: 28px;
       height: 28px;
-      display: block;
+      display: grid;
+      place-items: center;
       padding: 0;
       border: 0;
       background: transparent;
       color: inherit;
       cursor: pointer;
       transition: transform 0.3s;
-      &:hover {
-        transform: scale(1.2);
+      &:hover { transform: scale(1.2); }
+      &:active { transform: scale(0.95); }
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+    }
+    .list-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      color: #efefef;
+      .list-status {
+        font-size: 1.05rem;
       }
-      &:active {
-        transform: scale(0.95);
+      .list-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
       }
-      &:focus-visible {
-        outline: 2px solid currentColor;
-        outline-offset: 2px;
+      .list-action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 36px;
+        padding: 4px 14px;
+        border: 0;
         border-radius: 6px;
+        background: #ffffff26;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        text-decoration: none;
+        transition: background-color 0.3s;
+        &:hover { background: #ffffff4d; }
+        &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
       }
     }
   }
@@ -401,9 +425,7 @@ watch(volumeNum, (value) => {
 .playlist-zoom-leave-active {
   transition: transform 0.4s ease-in-out, opacity 0.4s ease-in-out;
 }
-.playlist-zoom-leave-active {
-  transition-duration: 0.3s;
-}
+.playlist-zoom-leave-active { transition-duration: 0.3s; }
 .playlist-zoom-enter-from,
 .playlist-zoom-leave-to {
   opacity: 0;

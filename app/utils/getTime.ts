@@ -1,5 +1,5 @@
-import { h } from "vue";
-import { SpaCandle } from "@icon-park/vue-next";
+import { showToast } from "~/composables/useToast";
+import { IconSpaCandle } from "~/utils/icons";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
@@ -85,9 +85,9 @@ export const helloInit = () => {
   } else {
     hello = "夜深了";
   }
-  ElMessage({
-    dangerouslyUseHTMLString: true,
-    message: `<strong>${hello}</strong> 欢迎来到我的主页`,
+  showToast({
+    strong: hello,
+    message: " 欢迎来到我的主页",
   });
 };
 
@@ -108,10 +108,10 @@ export const checkDays = () => {
     const gray = document.createElement("style");
     gray.innerHTML = "html{filter: grayscale(100%)}";
     document.head.appendChild(gray);
-    ElMessage({
+    showToast({
       message: `今天是${anniversaries[key]}`,
       duration: 14000,
-      icon: h(SpaCandle, { theme: "filled", fill: "#efefef" }),
+      icon: IconSpaCandle,
     });
   }
 };

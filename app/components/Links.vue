@@ -1,9 +1,7 @@
 <template>
   <div v-if="siteLinks[0]" class="links">
     <div class="line">
-      <Icon size="20">
-        <Link />
-      </Icon>
+      <Icon :icon="IconLink" :size="20" aria-hidden="true" />
       <span class="title">网站列表</span>
       <button
         v-if="playerConfigured"
@@ -28,9 +26,7 @@
         :style="{ '--i': index % 6 }"
         @click="openMusic($event, item.name)"
       >
-        <Icon size="26" aria-hidden="true">
-          <component :is="siteIcon[item.icon]" />
-        </Icon>
+        <Icon :icon="siteIcon[item.icon] ?? IconLink" :size="26" aria-hidden="true" />
         <span class="name text-hidden">{{ item.name }}</span>
       </a>
     </nav>
@@ -38,30 +34,39 @@
 </template>
 
 <script setup lang="ts">
-import type { Component } from "vue";
-// 可前往 https://www.xicons.org 自行挑选并在此处引入
-import { Link, Blog, CompactDisc, Cloud, Compass, Book, Fire, LaptopCode } from "@vicons/fa"; // 注意使用正确的类别
+import {
+  IconBlog,
+  IconBook,
+  IconCloud,
+  IconCompactDisc,
+  IconCompass,
+  IconFire,
+  IconLaptopCode,
+  IconLink,
+  type IconDef,
+} from "~/utils/icons";
 import siteLinks from "~/assets/data/siteLinks.json";
 
 const store = useMainStore();
 const playerConfigured = !!useRuntimeConfig().public.songId;
 
 // 网站链接图标
-const siteIcon: Record<string, Component> = {
-  Blog,
-  Cloud,
-  CompactDisc,
-  Compass,
-  Book,
-  Fire,
-  LaptopCode,
+const siteIcon: Record<string, IconDef> = {
+  Blog: IconBlog,
+  Cloud: IconCloud,
+  CompactDisc: IconCompactDisc,
+  Compass: IconCompass,
+  Book: IconBook,
+  Fire: IconFire,
+  LaptopCode: IconLaptopCode,
 };
 
 // Keep the real link available, including modified clicks and before hydration.
 const openMusic = (event: MouseEvent, name: string) => {
-  if (name !== "音乐" || !store.musicClick || !store.musicIsOk) return;
+  if (name !== "音乐" || !store.musicClick || !playerConfigured || store.musicLoadFailed) return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
+  store.musicLoaded = true;
   store.musicListShow = true;
 };
 </script>

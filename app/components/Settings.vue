@@ -1,242 +1,213 @@
 <template>
   <div class="setting">
-    <el-collapse v-model="activeName" class="collapse" accordion>
-      <el-collapse-item title="个性壁纸" name="1">
-        <div class="bg-set">
-          <el-radio-group v-model="coverType" text-color="#ffffff">
-            <el-radio value="0" size="large" border>默认壁纸</el-radio>
-            <el-radio value="1" size="large" border>每日一图</el-radio>
-            <el-radio value="2" size="large" border>随机风景</el-radio>
-            <el-radio value="3" size="large" border>随机动漫</el-radio>
-          </el-radio-group>
+    <details name="settings" class="panel" open>
+      <summary><span>个性壁纸</span><span class="arrow" aria-hidden="true">›</span></summary>
+      <div class="body bg-set">
+        <div class="radios bg-grid" role="radiogroup" aria-label="个性壁纸">
+          <label v-for="[v, label] in WALLPAPERS" :key="v" class="radio" :class="{ on: store.coverType === v }">
+            <input v-model="store.coverType" type="radio" name="cover-type" :value="v" />
+            <span class="dot" aria-hidden="true" /><span>{{ label }}</span>
+          </label>
+        </div>
+        <button
+          v-if="store.coverType === '2' || store.coverType === '3' || store.wallpaperStatus === 'error'"
+          :disabled="store.wallpaperStatus === 'loading'"
+          type="button"
+          class="refresh"
+          @click="store.wallpaperRefresh++"
+        >
+          {{ store.wallpaperStatus === "loading" ? "正在换图…" : store.wallpaperStatus === "error" ? "重新加载" : "换一张壁纸" }}
+        </button>
+        <span role="status" class="status">{{ store.wallpaperStatus === "error" ? "加载失败，已保留当前壁纸" : "" }}</span>
+      </div>
+    </details>
+
+    <details name="settings" class="panel">
+      <summary><span>个性化调整</span><span class="arrow" aria-hidden="true">›</span></summary>
+      <div class="body">
+        <div v-for="[key, label] in SWITCHES" :key="key" class="item">
+          <span>{{ label }}</span>
           <button
-            v-if="coverType === '2' || coverType === '3' || store.wallpaperStatus === 'error'"
-            :disabled="store.wallpaperStatus === 'loading'"
             type="button"
-            class="refresh-wallpaper"
-            @click="store.wallpaperRefresh++"
+            role="switch"
+            class="switch"
+            :class="{ on: store[key] }"
+            :aria-checked="store[key]"
+            :aria-label="label"
+            @click="store[key] = !store[key]"
           >
-            {{
-              store.wallpaperStatus === "loading"
-                ? "正在换图…"
-                : store.wallpaperStatus === "error"
-                  ? "重新加载"
-                  : "换一张壁纸"
-            }}
+            <span class="thumb" />
+            <Icon class="prompt" :icon="store[key] ? IconCheckSmall : IconCloseSmall" :size="12" aria-hidden="true" />
           </button>
-          <span role="status" class="wallpaper-status">{{
-            store.wallpaperStatus === "error" ? "加载失败，已保留当前壁纸" : ""
-          }}</span>
         </div>
-      </el-collapse-item>
-      <el-collapse-item title="个性化调整" name="2">
-        <div class="item">
-          <span class="text">建站日期显示</span>
-          <el-switch
-            v-model="siteStartShow"
-            inline-prompt
-            :active-icon="CheckSmall"
-            :inactive-icon="CloseSmall"
-          />
-        </div>
-        <div class="item">
-          <span class="text">音乐点击是否打开面板</span>
-          <el-switch
-            v-model="musicClick"
-            inline-prompt
-            :active-icon="CheckSmall"
-            :inactive-icon="CloseSmall"
-          />
+      </div>
+    </details>
+
+    <details name="settings" class="panel">
+      <summary><span>播放器配置</span><span class="arrow" aria-hidden="true">›</span></summary>
+      <div class="body">
+        <div v-for="sw in playerSwitches" :key="sw.label" class="item">
+          <span>{{ sw.label }}</span>
+          <button
+            type="button"
+            role="switch"
+            class="switch"
+            :class="{ on: sw.on() }"
+            :aria-checked="sw.on()"
+            :aria-label="sw.label"
+            @click="sw.toggle()"
+          >
+            <span class="thumb" />
+            <Icon class="prompt" :icon="sw.on() ? IconCheckSmall : IconCloseSmall" :size="12" aria-hidden="true" />
+          </button>
         </div>
         <div class="item">
-          <span class="text">底栏歌词显示</span>
-          <el-switch
-            v-model="playerLrcShow"
-            inline-prompt
-            :active-icon="CheckSmall"
-            :inactive-icon="CloseSmall"
-          />
+          <span>循环模式</span>
+          <div class="radios" role="radiogroup" aria-label="循环模式">
+            <label v-for="[v, label] in LOOPS" :key="v" class="radio sm" :class="{ on: store.playerLoop === v }">
+              <input v-model="store.playerLoop" type="radio" name="player-loop" :value="v" />
+              <span class="dot" aria-hidden="true" /><span>{{ label }}</span>
+            </label>
+          </div>
         </div>
-        <div class="item">
-          <span class="text">底栏背景模糊</span>
-          <el-switch
-            v-model="footerBlur"
-            inline-prompt
-            :active-icon="CheckSmall"
-            :inactive-icon="CloseSmall"
-          />
-        </div>
-      </el-collapse-item>
-      <el-collapse-item title="播放器配置" name="3">
-        <div class="item">
-          <span class="text">自动播放</span>
-          <el-switch
-            v-model="playerAutoplay"
-            inline-prompt
-            :active-icon="CheckSmall"
-            :inactive-icon="CloseSmall"
-          />
-        </div>
-        <div class="item">
-          <span class="text">随机播放</span>
-          <el-switch
-            v-model="playerOrder"
-            inline-prompt
-            :active-icon="CheckSmall"
-            :inactive-icon="CloseSmall"
-            active-value="random"
-            inactive-value="list"
-          />
-        </div>
-        <div class="item">
-          <span class="text">循环模式</span>
-          <el-radio-group v-model="playerLoop" size="small" text-color="#FFFFFF">
-            <el-radio value="all" border>列表</el-radio>
-            <el-radio value="one" border>单曲</el-radio>
-            <el-radio value="none" border>不循环</el-radio>
-          </el-radio-group>
-        </div>
-      </el-collapse-item>
-    </el-collapse>
+      </div>
+    </details>
   </div>
 </template>
 
 <script setup lang="ts">
-import { CheckSmall, CloseSmall } from "@icon-park/vue-next";
-import { storeToRefs } from "pinia";
+import { IconCloseSmall } from "~/utils/icons";
+import { IconCheckSmall } from "~/utils/icons-lazy";
 
 const store = useMainStore();
-const {
-  coverType,
-  siteStartShow,
-  musicClick,
-  playerLrcShow,
-  footerBlur,
-  playerAutoplay,
-  playerOrder,
-  playerLoop,
-} = storeToRefs(store);
-
-// 默认选中项
-const activeName = ref("1");
+const WALLPAPERS = [["0", "默认壁纸"], ["1", "每日一图"], ["2", "随机风景"], ["3", "随机动漫"]] as const;
+const LOOPS = [["all", "列表"], ["one", "单曲"], ["none", "不循环"]] as const;
+const SWITCHES = [
+  ["siteStartShow", "建站日期显示"],
+  ["musicClick", "音乐点击是否打开面板"],
+  ["playerLrcShow", "底栏歌词显示"],
+  ["footerBlur", "底栏背景模糊"],
+] as const;
+const playerSwitches = [
+  { label: "自动播放", on: () => store.playerAutoplay, toggle: () => (store.playerAutoplay = !store.playerAutoplay) },
+  { label: "随机播放", on: () => store.playerOrder === "random", toggle: () => (store.playerOrder = store.playerOrder === "random" ? "list" : "random") },
+];
 </script>
 
 <style lang="scss" scoped>
 .setting {
-  .refresh-wallpaper {
+  border-radius: 8px;
+  overflow: hidden;
+
+  .panel {
+    background: #ffffff10;
+    summary {
+      list-style: none;
+      height: 48px;
+      padding: 0 18px;
+      background: #ffffff30;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      &::-webkit-details-marker { display: none; }
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+      .arrow { font-size: 18px; transition: transform 0.25s; }
+    }
+    &[open] summary .arrow { transform: rotate(90deg); }
+    .body {
+      padding: 20px;
+      @media (max-width: 720px) { padding: 14px; }
+    }
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 36px;
+    font-size: 14px;
+    & + .item { margin-top: 8px; }
+  }
+
+  .radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    &.bg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  }
+
+  .radio {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #ffffff26;
+    border: 2px solid transparent;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s;
+    input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #eee;
+      background: #ffffff06;
+      display: grid;
+      place-items: center;
+      &::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; scale: 0; transition: scale 0.15s; }
+    }
+    &.on {
+      background: #ffffff06;
+      border-color: #eee;
+      .dot { background: #ffffff30; border-color: #fff; &::after { scale: 1; } }
+    }
+    &:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
+    &.sm { padding: 4px 10px; border-radius: 5px; font-size: 12px; .dot { width: 12px; height: 12px; } }
+  }
+
+  .switch {
+    position: relative;
+    width: 40px;
+    height: 20px;
+    border: 0;
+    border-radius: 999px;
+    background: #ffffff30;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    transition: background-color 0.2s;
+    .thumb { position: absolute; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: translate 0.2s; }
+    .prompt { position: absolute; right: 5px; pointer-events: none; }
+    &.on {
+      background: #409eff;
+      .thumb { translate: 20px 0; }
+      .prompt { right: auto; left: 5px; }
+    }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  }
+
+  .refresh {
     display: block;
     margin: 12px auto 0;
     padding: 6px 12px;
     font: inherit;
-    color: inherit;
     min-height: 44px;
     width: 100%;
     background: #ffffff24;
     border: 1px solid #ffffff45;
     border-radius: 6px;
     cursor: pointer;
-    &:disabled {
-      cursor: wait;
-    }
-    &:active:enabled {
-      background: #ffffff40;
-    }
+    &:disabled { cursor: wait; }
+    &:active:enabled { background: #ffffff40; }
   }
-  .wallpaper-status:not(:empty) {
-    display: block;
-    margin-top: 8px;
-    text-align: center;
-  }
-  .collapse {
-    border-radius: 8px;
-    --el-collapse-content-bg-color: #ffffff10;
-    border-color: transparent;
-    overflow: hidden;
 
-    :deep(.el-collapse-item__header) {
-      background-color: #ffffff30;
-      color: #fff;
-      font-size: 15px;
-      padding-left: 18px;
-      border-color: transparent;
-    }
-
-    :deep(.el-collapse-item__wrap) {
-      border-color: transparent;
-
-      .el-collapse-item__content {
-        padding: 20px;
-        .item {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          font-size: 14px;
-          .el-switch__core {
-            border-color: transparent;
-            background-color: #ffffff30;
-          }
-          .el-radio-group {
-            .el-radio {
-              margin: 2px 10px 2px 0;
-              border-radius: 5px;
-
-              &:last-child {
-                margin-right: 0;
-              }
-            }
-          }
-        }
-        .el-radio-group {
-          justify-content: space-between;
-
-          .el-radio {
-            margin: 10px 16px;
-            background: #ffffff26;
-            border: 2px solid transparent;
-            border-radius: 8px;
-
-            .el-radio__label {
-              color: #fff;
-            }
-
-            .el-radio__inner {
-              background: #ffffff06 !important;
-              border: 2px solid #eeeeee !important;
-            }
-
-            &.is-checked {
-              background: #ffffff06 !important;
-              border: 2px solid #eeeeee !important;
-            }
-
-            .is-checked {
-              .el-radio__inner {
-                background-color: #ffffff30 !important;
-                border-color: #fff !important;
-              }
-
-              & + .el-radio__label {
-                color: #fff !important;
-              }
-            }
-          }
-        }
-        @media (max-width: 720px) {
-          padding: 14px;
-        }
-        .bg-set .el-radio-group {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 8px;
-          width: 100%;
-          .el-radio {
-            margin: 0;
-            padding-inline: 8px;
-          }
-        }
-      }
-    }
-  }
+  .status:not(:empty) { display: block; margin-top: 8px; text-align: center; }
 }
 </style>

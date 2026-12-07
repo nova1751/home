@@ -53,7 +53,7 @@ export default defineNuxtPlugin((nuxtApp) => {
         return;
       event.preventDefault();
       store.backgroundShow = !store.backgroundShow;
-      ElMessage({
+      showToast({
         message: `已${store.backgroundShow ? "开启" : "退出"}壁纸展示状态`,
         grouping: true,
       });
@@ -61,7 +61,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     // PWA 更新提醒
     navigator.serviceWorker?.addEventListener("controllerchange", () => {
-      if (hadController) ElMessage("站点已更新，刷新后生效");
+      if (hadController) showToast("站点已更新，刷新后生效");
     });
 
     // 控制台输出

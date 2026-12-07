@@ -1,0 +1,99 @@
+import { reactive, watch } from "vue";
+
+export type PlayerLoop = "all" | "one" | "none";
+export type PlayerOrder = "list" | "random";
+
+const STORAGE_KEY = "data";
+const PERSIST_KEYS = [
+  "coverType", "musicVolume", "siteStartShow", "musicClick", "playerLrcShow",
+  "footerBlur", "playerAutoplay", "playerLoop", "playerOrder", "persistVersion",
+] as const;
+
+function buildStore() {
+  const store = reactive({
+    imgLoadStatus: false,
+    innerWidth: null as number | null,
+    coverType: "0",
+    wallpaperStatus: "ready" as "loading" | "ready" | "error",
+    wallpaperRefresh: 0,
+    siteStartShow: false,
+    musicClick: false,
+    musicLoaded: false,
+    pendingPlayToggle: false,
+    musicIsOk: false,
+    musicLoadFailed: false,
+    musicRetrying: false,
+    musicVolume: 0.7,
+    musicOpenState: false,
+    musicListShow: false,
+    backgroundShow: false,
+    boxOpenState: false,
+    mobileOpenState: false,
+    mobileFuncState: false,
+    setOpenState: false,
+    playerState: false,
+    playerTitle: null as string | null,
+    playerArtist: null as string | null,
+    playerLrc: "歌词加载中",
+    playerLrcShow: true,
+    footerBlur: true,
+    playerAutoplay: false,
+    playerLoop: "all" as PlayerLoop,
+    playerOrder: "list" as PlayerOrder,
+    persistVersion: 2,
+    get getPlayerLrc() { return this.playerLrc; },
+    get getPlayerData() { return { name: this.playerTitle, artist: this.playerArtist }; },
+    toggleMobileWidgets() {
+      this.mobileFuncState = !this.mobileFuncState;
+      if (this.mobileFuncState) this.musicOpenState = false;
+    },
+    setInnerWidth(value: number) {
+      this.innerWidth = value;
+      if (value > 720) this.mobileOpenState = false;
+      if (value > 910) this.mobileFuncState = false;
+    },
+    setPlayerState(paused: boolean) { this.playerState = !paused; },
+    setPlayerLrc(value: string) { this.playerLrc = value; },
+    setPlayerData(title: string, artist: string) { this.playerTitle = title; this.playerArtist = artist; },
+    setImgLoadStatus(value: boolean) { this.imgLoadStatus = value; },
+  });
+
+  if (import.meta.client) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") as Record<string, unknown>;
+      for (const k of PERSIST_KEYS) if (k in raw && raw[k] !== undefined) (store as Record<string, unknown>)[k] = raw[k];
+      if (!("persistVersion" in raw) && raw.musicVolume === 0) store.musicVolume = 0.7;
+      store.persistVersion = 2;
+    } catch { /* ignore */ }
+
+    watch(
+      () => PERSIST_KEYS.map((k) => store[k]),
+      () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(PERSIST_KEYS.map((k) => [k, store[k]]))));
+        } catch { /* ignore */ }
+      },
+      { flush: "post" },
+    );
+  }
+  return store;
+}
+
+type MainStore = ReturnType<typeof buildStore>;
+let clientStore: MainStore | undefined;
+
+export function useMainStore(): MainStore {
+  if (import.meta.client) return (clientStore ??= buildStore());
+  const nuxtApp = useNuxtApp() as Record<string, unknown>;
+  return (nuxtApp._mainStore ??= buildStore()) as MainStore;
+}
+
+const SPACE_INTERACTIVE_SELECTOR =
+  "input, textarea, select, button, summary, a[href], dialog, [role='button'], [role='switch'], [contenteditable=''], [contenteditable='true']";
+
+export function shouldIgnorePlayShortcut(e: KeyboardEvent, store: { setOpenState: boolean }): boolean {
+  if (e.code !== "Space" || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return true;
+  if (store.setOpenState) return true;
+  const target = e.target as HTMLElement | null;
+  return !!target?.closest(SPACE_INTERACTIVE_SELECTOR);
+}

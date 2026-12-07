@@ -20,21 +20,12 @@
     "lint": "eslint . --fix"
   },
   "dependencies": {
-    "@element-plus/nuxt": "^1.1.5",
-    "@pinia/nuxt": "^1.0.3",
     "@worstone/vue-aplayer": "^1.0.8",
-    "element-plus": "^2.14.8",
-    "lodash-es": "^4.18.1",
     "nuxt": "^4.6.4",
-    "pinia": "^4.1.0",
-    "pinia-plugin-persistedstate": "^4.7.1",
     "vue": "^3.5.45"
   },
   "devDependencies": {
-    "@element-plus/icons-vue": "^2.3.2",
-    "@icon-park/vue-next": "^1.4.2",
     "@nuxt/eslint": "^1.17.0",
-    "@vicons/fa": "^0.13.0",
     "@vite-pwa/nuxt": "^1.1.1",
     "eslint": "^10.14.0",
     "prettier": "^3.9.10",

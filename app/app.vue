@@ -14,14 +14,15 @@
       :aria-label="store.mobileOpenState ? '关闭站点菜单' : '打开站点菜单'"
       @click="toggleMobileMenu"
     >
-      <Icon size="24" aria-hidden="true">
-        <component :is="store.mobileOpenState ? CloseSmall : HamburgerButton" />
-      </Icon>
+      <Icon :icon="store.mobileOpenState ? IconCloseSmall : IconHamburgerButton" :size="24" aria-hidden="true" />
     </button>
     <div v-show="!store.backgroundShow" ref="content" class="container">
       <section class="all">
         <Transition name="panel">
-          <MainLeft v-show="!showBox || !compact" class="intro" />
+          <div v-show="!showBox || !compact" :class="['intro', 'left', { hidden: store.mobileOpenState }]">
+            <Message />
+            <SocialLinks />
+          </div>
         </Transition>
         <div class="panel-slot">
           <Transition :name="rightPanelTransition" @after-leave="finishDesktopExit">
@@ -63,12 +64,13 @@
         <LazyMoreSet />
       </Suspense>
     </dialog>
+    <AppToast />
   </main>
 </template>
 
 <script setup lang="ts">
-import { throttle } from "lodash-es";
-import { HamburgerButton, CloseSmall } from "@icon-park/vue-next";
+import { throttle } from "~/utils/api";
+import { IconCloseSmall, IconHamburgerButton } from "~/utils/icons";
 import { helloInit, checkDays } from "~/utils/getTime";
 
 const store = useMainStore();
@@ -193,6 +195,13 @@ onBeforeUnmount(() => {
       }
       .intro {
         grid-column: 1;
+        margin-right: 10px;
+        transform: translateY(20px);
+        &.hidden { display: none; }
+        @media (max-width: 720px) {
+          margin-right: 0;
+          transform: none;
+        }
       }
       .sites,
       .box-panel {

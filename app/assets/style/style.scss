@@ -92,46 +92,6 @@ p {
   text-overflow: ellipsis;
 }
 
-// 弹窗样式
-.el-message {
-  --el-message-bg-color: #00000040 !important;
-  --el-message-text-color: #efefef !important;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  border-radius: 25px !important;
-  border-color: transparent !important;
-
-  .el-message__badge {
-    display: none;
-  }
-  .el-message__content {
-    white-space: nowrap;
-  }
-}
-
-// Tooltip 样式
-.el-popper.is-dark {
-  background: #ffffff60 !important;
-  border: 1px solid transparent !important;
-}
-
-// 卡片样式
-.el-card {
-  border-radius: 8px !important;
-  border: 1px solid transparent !important;
-  background-color: transparent !important;
-  .el-card__header {
-    font-weight: bold;
-    padding: 16px 20px !important;
-    background-color: #ffffff30 !important;
-    border-bottom: 1px solid transparent !important;
-  }
-  .el-card__body {
-    padding: 0 !important;
-    background-color: #ffffff10 !important;
-  }
-}
-
 // Transition 动画
 .fade-enter-active,
 .fade-leave-active {
@@ -184,9 +144,11 @@ p {
   }
 }
 
-// 自定义鼠标
+// 自定义鼠标（使用 translate 走合成层，避免每帧触发布局重排）
 #cursor {
   position: fixed;
+  left: 0;
+  top: 0;
   width: 18px;
   height: 18px;
   background: #fff;
@@ -194,6 +156,7 @@ p {
   opacity: 0.25;
   z-index: 10086;
   pointer-events: none;
+  will-change: translate;
   transition: 0.2s ease-in-out;
   transition-property: background, opacity, transform;
 
@@ -224,46 +187,30 @@ scrollbar-thumb {
 // 响应式布局
 @include changeWidth;
 
-/* 小于1380px时 */
-@media (max-width: 1380px) {
-  .el-radio-group {
-    justify-content: center !important;
-  }
-}
-
-/* 小于1280px时 */
 @media (max-width: 1280px) {
   @include changeWidth($maxWidth: 1100px);
 }
 
-/* 小于992px时 */
 @media (max-width: 992px) {
   @include changeWidth($maxWidth: 900px);
 }
 
-/* 小于720px时 */
 @media (max-width: 720px) {
-  @keyframes float-in {
-  from { transform: translateY(14px); }
-}
-
-// 隐藏元素
   .xs-hidden {
     display: none;
   }
 }
 
-// xicons 图标
-.xicon {
-  width: 1em;
-  height: 1em;
+// 统一静态 SVG 图标容器
+.i-icon {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   svg {
+    display: block;
     width: 1em;
     height: 1em;
-  }
-  svg:not([fill]) {
-    fill: currentColor;
   }
 }
 

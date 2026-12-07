@@ -1,6 +1,7 @@
 <template>
-  <APlayer
-    v-if="playList.length"
+  <component
+    :is="APlayerComp"
+    v-if="APlayerComp && playList.length"
     ref="player"
     :audio="playList"
     :autoplay="store.playerAutoplay"
@@ -20,12 +21,14 @@
 </template>
 
 <script setup lang="ts">
+import { markRaw, type Component } from "vue";
 import { bindLyricClock } from "~/utils/lyric-clock";
-import { MusicOne, PlayWrong } from "@icon-park/vue-next";
+import { IconMusicOne } from "~/utils/icons";
+import { IconPlayWrong } from "~/utils/icons-lazy";
 import { getPlayerList, HttpRequestError, musicServiceUnavailable, type Song } from "~/utils/api";
 
-// APlayer 体积较大，单独拆包按需加载
-const APlayer = defineAsyncComponent(() => import("@worstone/vue-aplayer"));
+// APlayer 体积较大，单独拆包按需加载，与歌单请求并行拉取
+const APlayerComp = shallowRef<Component | null>(null);
 
 const store = useMainStore();
 
@@ -71,16 +74,19 @@ const loadPlaylist = async (allowAutomaticRetry: boolean) => {
   if (loading || !mounted) return;
   loading = true;
   try {
-    const list = await getPlayerList(
-      props.songApi,
-      props.songServer,
-      props.songType,
-      props.songId,
-      props.songFallbackApi,
-    );
+    const [list, mod] = await Promise.all([
+      getPlayerList(
+        props.songApi,
+        props.songServer,
+        props.songType,
+        props.songId,
+        props.songFallbackApi,
+      ),
+      APlayerComp.value ? Promise.resolve(null) : import("@worstone/vue-aplayer"),
+    ]);
     if (!mounted) return;
+    if (mod) APlayerComp.value = markRaw((mod.default ?? mod) as Component);
     playList.value = list;
-    store.musicIsOk = true;
     store.musicLoadFailed = false;
   } catch (err) {
     if (!mounted) return;
@@ -96,11 +102,12 @@ const loadPlaylist = async (allowAutomaticRetry: boolean) => {
       }, 2000);
       return;
     }
+    store.pendingPlayToggle = false;
     console.error("播放器加载失败：", err);
-    ElMessage({
+    showToast({
       message: "播放器加载失败",
       grouping: true,
-      icon: h(PlayWrong, { theme: "filled", fill: "#efefef" }),
+      icon: IconPlayWrong,
     });
   } finally {
     if (mounted && retryTimer === undefined) {
@@ -127,6 +134,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   mounted = false;
   clearTimeout(retryTimer);
+  store.musicIsOk = false;
   store.musicRetrying = false;
 });
 
@@ -138,10 +146,10 @@ const onPlay = () => {
   const song = playList.value[player.value.aplayer.index];
   if (!song) return;
   store.setPlayerData(song.name, song.artist);
-  ElMessage({
+  showToast({
     message: song.name + " - " + song.artist,
     grouping: true,
-    icon: h(MusicOne, { theme: "filled", fill: "#efefef" }),
+    icon: IconMusicOne,
   });
 };
 
@@ -165,6 +173,12 @@ watch(
 
 watch(player, (instance, _, onCleanup) => {
   if (!instance) return;
+  store.musicIsOk = true;
+  if (store.musicListShow) instance.showList();
+  if (store.pendingPlayToggle) {
+    store.pendingPlayToggle = false;
+    instance.toggle();
+  }
   onCleanup(bindLyricClock(
     instance.audioRef,
     () => instance.aplayer.lyrics[instance.aplayer.index] ?? [],
@@ -172,9 +186,11 @@ watch(player, (instance, _, onCleanup) => {
   ));
 }, { flush: "post" });
 
-// 切换播放暂停事件
+// 切换播放暂停事件；实例尚未就绪时返回 false，由调用方保留待播放状态
 const playToggle = () => {
-  player.value?.toggle();
+  if (!player.value) return false;
+  player.value.toggle();
+  return true;
 };
 
 // 切换音量事件
@@ -213,7 +229,7 @@ const loadMusicError = async () => {
         await nextTick();
         player.value?.switchList(0);
         if (resume) player.value?.play();
-        ElMessage({ message: "音乐服务暂不可用，已切换原来的接口", grouping: true });
+        showToast({ message: "音乐服务暂不可用，已切换原来的接口", grouping: true });
         return;
       }
       recoveryAttempted = false;
@@ -223,11 +239,11 @@ const loadMusicError = async () => {
   }
   const notice =
     playList.value.length > 1 ? "播放歌曲出现错误，播放器将在 2s 后进行下一首" : "播放歌曲出现错误";
-  ElMessage({
+  showToast({
     message: notice,
     grouping: true,
     duration: 2000,
-    icon: h(PlayWrong, { theme: "filled", fill: "#EFEFEF" }),
+    icon: IconPlayWrong,
   });
   console.error(
     "播放歌曲: " + player.value?.aplayer.audio[player.value.aplayer.index]?.name + " 出现错误",

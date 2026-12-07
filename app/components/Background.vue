@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { Error as ErrorIcon } from "@icon-park/vue-next";
+import { IconError } from "~/utils/icons";
 
 const store = useMainStore();
 const bgUrl = ref<string | null>(null);
@@ -119,9 +119,9 @@ const changeBg = async (type: string) => {
     store.wallpaperStatus = "error";
     welcome();
     if (!store.setOpenState)
-      ElMessage({
+      showToast({
         message: "壁纸加载失败",
-        icon: h(ErrorIcon, { theme: "filled", fill: "#efefef" }),
+        icon: IconError,
       });
   } finally {
     clearTimeout(timeout);

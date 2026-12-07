@@ -100,3 +100,33 @@ export async function musicServiceUnavailable(media: string, api: string) {
  * 一言
  */
 export const getHitokoto = () => fetchJSON("https://v1.hitokoto.cn");
+
+export function debounce<T extends (...args: any[]) => void>(fn: T, wait: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const wrapped = (...args: Parameters<T>) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), wait);
+  };
+  wrapped.cancel = () => clearTimeout(timer);
+  return wrapped;
+}
+
+export function throttle<T extends (...args: any[]) => void>(fn: T, wait: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let last = 0;
+  return (...args: Parameters<T>) => {
+    const remaining = wait - (Date.now() - last);
+    if (remaining <= 0) {
+      clearTimeout(timer);
+      timer = undefined;
+      last = Date.now();
+      fn(...args);
+    } else if (!timer) {
+      timer = setTimeout(() => {
+        timer = undefined;
+        last = Date.now();
+        fn(...args);
+      }, remaining);
+    }
+  };
+}

@@ -9,21 +9,21 @@
     @click.stop
   >
     <!-- 打开音乐面板 -->
-    <Transition name="el-fade-in-linear">
+    <Transition name="fade">
       <button
-        v-if="musicEntryAvailable"
+        v-if="playerConfigured"
         type="button"
         class="open-music"
         :class="{ 'open-music-visible': mobileMusic || openMusicShow }"
         aria-controls="music-controls"
-        @click="store.musicOpenState = true"
+        @click="openMusicPanel"
       >
-        <music-menu theme="filled" size="18" fill="#efefef" aria-hidden="true" />
+        <Icon :icon="IconMusicMenu" :size="18" color="#efefef" aria-hidden="true" />
         <span>打开音乐播放器</span>
       </button>
     </Transition>
     <!-- 一言内容 -->
-    <Transition name="el-fade-in-linear" mode="out-in">
+    <Transition name="fade" mode="out-in">
       <div :key="hitokotoData.text" class="content" @click="updateHitokoto">
         <span class="text">{{ hitokotoData.text }}</span>
         <span class="from">-「&nbsp;{{ hitokotoData.from }}&nbsp;」</span>
@@ -33,18 +33,16 @@
 </template>
 
 <script setup lang="ts">
-import { debounce } from "lodash-es";
-import { MusicMenu, Error } from "@icon-park/vue-next";
-import { getHitokoto } from "~/utils/api";
+import { debounce, getHitokoto } from "~/utils/api";
+import { IconError, IconMusicMenu } from "~/utils/icons";
 
 const props = defineProps<{ playerConfigured: boolean }>();
 const store = useMainStore();
 const mobileMusic = computed(() => props.playerConfigured && store.mobileFuncState);
-const musicEntryAvailable = computed(
-  () =>
-    props.playerConfigured &&
-    (mobileMusic.value || store.musicIsOk || store.musicLoadFailed || store.musicRetrying),
-);
+const openMusicPanel = () => {
+  store.musicLoaded = true;
+  store.musicOpenState = true;
+};
 
 // 开启音乐面板按钮显隐
 const openMusicShow = ref(false);
@@ -71,9 +69,9 @@ const getHitokotoData = async (manual = false) => {
     console.error("一言获取失败：", error);
     // 接口偶尔很慢：自动加载失败时保留当前内容，只有用户主动刷新才提示
     if (manual) {
-      ElMessage({
+      showToast({
         message: "一言获取失败",
-        icon: h(Error, { theme: "filled", fill: "#efefef" }),
+        icon: IconError,
       });
     }
   }

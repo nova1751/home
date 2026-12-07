@@ -26,9 +26,9 @@
       </div>
       <div v-else class="lrc">
         <div class="lrc-all">
-          <music-one theme="filled" size="18" fill="#efefef" />
+          <Icon :icon="IconMusicOne" :size="18" color="#efefef" aria-hidden="true" />
           <span :key="store.getPlayerLrc" class="lrc-text text-hidden">{{ store.getPlayerLrc }}</span>
-          <music-one theme="filled" size="18" fill="#efefef" />
+          <Icon :icon="IconMusicOne" :size="18" color="#efefef" aria-hidden="true" />
         </div>
       </div>
     </Transition>
@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { MusicOne } from "@icon-park/vue-next";
+import { IconMusicOne } from "~/utils/icons";
 
 const store = useMainStore();
 const { config, siteLink } = useSite();

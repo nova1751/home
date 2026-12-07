@@ -19,23 +19,19 @@
       @click="store.boxOpenState = !store.boxOpenState"
     >
       <span class="content">
-        <Icon size="16" aria-hidden="true">
-          <QuoteLeft />
-        </Icon>
+        <Icon :icon="IconQuoteLeft" :size="16" aria-hidden="true" />
         <span id="site-description" class="text">
           <span>{{ descriptionText.hello }}</span>
           <span>{{ descriptionText.text }}</span>
         </span>
-        <Icon size="16" aria-hidden="true">
-          <QuoteRight />
-        </Icon>
+        <Icon :icon="IconQuoteRight" :size="16" aria-hidden="true" />
       </span>
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { QuoteLeft, QuoteRight } from "@vicons/fa";
+import { IconQuoteLeft, IconQuoteRight } from "~/utils/icons";
 
 const store = useMainStore();
 const { config, domainName, domainSuffix } = useSite();
@@ -136,7 +132,7 @@ const descriptionText = computed(() =>
         }
       }
 
-      .xicon:nth-of-type(2) {
+      .i-icon:nth-of-type(2) {
         align-self: flex-end;
       }
     }

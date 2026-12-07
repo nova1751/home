@@ -17,15 +17,14 @@ const bgPreloadScript = `(function(){try{var d=JSON.parse(localStorage.getItem("
 export default defineNuxtConfig({
   compatibilityDate: "2026-11-01",
   ssr: true,
+  pages: false,
   devtools: { enabled: false },
 
-  modules: [
-    "@nuxt/eslint",
-    "@pinia/nuxt",
-    "pinia-plugin-persistedstate/nuxt",
-    "@element-plus/nuxt",
-    "@vite-pwa/nuxt",
-  ],
+  features: {
+    inlineStyles: false,
+  },
+
+  modules: ["@nuxt/eslint", "@vite-pwa/nuxt"],
 
   css: ["~/assets/style/style.scss"],
 
@@ -83,10 +82,6 @@ export default defineNuxtConfig({
         },
       ],
     },
-  },
-
-  elementPlus: {
-    importStyle: "css",
   },
 
   vite: {
