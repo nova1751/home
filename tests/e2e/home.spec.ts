@@ -187,7 +187,12 @@ test("lazy music panel, playlist modal, and post-mount settings Spacebar guard",
   await expect(playlist.locator("li")).toHaveCount(2);
   await expect(playlist).toContainText("测试歌曲");
 
-  await page.locator(".music-list .close").click();
+  const close = page.getByRole("button", { name: "关闭音乐列表" });
+  const icon = close.locator(".i-icon");
+  const discColor = await icon.evaluate((el) => getComputedStyle(el).color);
+  await expect(icon.locator("path").first()).toHaveCSS("fill", discColor);
+  await expect(icon.locator("path").nth(1)).not.toHaveCSS("stroke", discColor);
+  await close.click();
   await expect(page.locator(".music-list")).toBeHidden();
 
   await page.locator(".description").click();
@@ -295,4 +300,59 @@ test("mobile menu drawer and widget toggle work @mobile", async ({ page, isMobil
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(pageErrors).toEqual([]);
   expect(hydrationWarnings).toEqual([]);
+});
+
+test("playlist fits a landscape phone and returns keyboard focus to its opener", async ({ page }) => {
+  await mockSiteApis(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript(() => localStorage.setItem("data", JSON.stringify({ musicClick: true, persistVersion: 2 })));
+  await page.goto("/", { waitUntil: "networkidle" });
+  const opener = page.locator(".link-all a").filter({ hasText: "音乐" });
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "音乐列表" });
+  const close = dialog.getByRole("button", { name: "关闭音乐列表" });
+  await expect(close).toBeFocused();
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
+  await opener.evaluate((link) => link.focus());
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await close.click();
+  await expect(dialog).toBeHidden();
+});
+
+test("default wallpaper matches the viewport without downloading both sizes", async ({ page }) => {
+  await mockSiteApis(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    const path = new URL(req.url()).pathname;
+    if (/background\d+\.webp$/.test(path)) requests.push(path);
+  });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const image = page.locator(".cover .bg");
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => new URL(img.currentSrc).pathname)).toMatch(/^\/images\/portrait\//);
+  const portrait = requests[0]!;
+  expect([...new Set(requests)]).toEqual([portrait]);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const full = portrait.replace("/portrait/", "/");
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => new URL(img.currentSrc).pathname)).toBe(full);
+});
+
+test("all five social icons survive an offline reload after the first visit", async ({ page, context }) => {
+  await mockSiteApis(page);
+  await page.goto("/");
+  const icons = page.locator(".social img");
+  const decoded = () => icons.evaluateAll((items) => items.filter((img) => (img as HTMLImageElement).naturalWidth > 0).length);
+  await expect.poll(decoded).toBe(5);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect.poll(decoded).toBe(5);
 });

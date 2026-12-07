@@ -65,8 +65,16 @@
   </div>
   <!-- 音乐列表弹窗 -->
   <Teleport to="#teleports">
-    <Transition name="fade">
-      <div v-show="store.musicListShow" class="music-list" @click="store.musicListShow = false">
+    <Transition name="fade" @after-leave="finishPlaylistClose">
+      <dialog
+        v-show="store.musicListShow"
+        ref="playlistDialog"
+        class="music-list"
+        aria-label="音乐列表"
+        @keydown.tab="cyclePlaylistFocus"
+        @cancel.prevent="store.musicListShow = false"
+        @click.self="store.musicListShow = false"
+      >
         <Transition name="playlist-zoom">
           <div v-show="store.musicListShow" class="list" @click.stop>
             <button
@@ -107,7 +115,7 @@
             />
           </div>
         </Transition>
-      </div>
+      </dialog>
     </Transition>
   </Teleport>
 </template>
@@ -169,11 +177,29 @@ const playerStatus = computed(() => {
   return name ? name + " - " + artist : "未播放音乐";
 });
 
-// 打开时定位到当前曲目，收起时由弹窗统一处理退场。
+const playlistDialog = ref<HTMLDialogElement | null>(null);
+const cyclePlaylistFocus = (event: KeyboardEvent) => {
+  const controls = Array.from(playlistDialog.value!.querySelectorAll<HTMLElement>(
+    "button:enabled, a[href], input:enabled, [tabindex]",
+  )).filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0);
+  const first = controls[0];
+  const last = controls.at(-1);
+  if (event.target === (event.shiftKey ? first : last)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first)?.focus();
+  }
+};
+const finishPlaylistClose = () => {
+  if (!store.musicListShow) playlistDialog.value?.close();
+};
+
 watch(
-  () => store.musicListShow,
-  (open) => {
-    if (open) playerRef.value?.showList();
+  [playlistDialog, () => store.musicListShow],
+  ([dialog, open]) => {
+    if (dialog && open && !dialog.open) {
+      dialog.showModal();
+      playerRef.value?.showList();
+    }
   },
   { flush: "post" },
 );
@@ -346,23 +372,31 @@ watch(volumeNum, (value) => {
 .music-list {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   background-color: #00000080;
   backdrop-filter: blur(20px);
-  z-index: 1;
+  &[open] {
+    display: grid;
+    place-items: center;
+  }
+  &::backdrop { background: transparent; }
   .list {
-    position: absolute;
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    top: calc(50% - 300px);
-    left: calc(50% - 320px);
     width: 640px;
-    height: 600px;
+    height: min(600px, calc(100% - 24px));
     background-color: #ffffff66;
     border-radius: 6px;
     z-index: 999;
     @media (max-width: 720px) {
-      left: calc(50% - 45%);
       width: 90%;
     }
     .close {

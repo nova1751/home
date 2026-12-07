@@ -308,9 +308,10 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
   }
   :deep(.aplayer-list) {
     margin-top: 6px;
-    height: v-bind(listHeight);
+    height: min(v-bind(listHeight), max(0px, calc(100dvh - 180px)));
     background-color: transparent;
     ol {
+      max-height: 100% !important; // APlayer sets a fixed maximum inline.
       &::-webkit-scrollbar-track {
         background-color: transparent;
       }

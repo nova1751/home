@@ -1,6 +1,8 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PORTRAIT_DIR, PORTRAIT_MEDIA } from "./app/utils/wallpaper";
 import pkg from "./package.json";
 import bgThumbs from "./app/assets/data/bgThumbs.json";
 
@@ -9,10 +11,11 @@ const siteName = env.VITE_SITE_NAME || "Home";
 
 // 默认壁纸数量（public/images/background{1..N}.webp）
 const BG_COUNT = bgThumbs.length;
+const portraitOutput = fileURLToPath(new URL("./.nuxt/portrait-wallpapers/", import.meta.url));
 
 // 在 HTML 解析阶段就选好默认壁纸：写入模糊缩略图（首帧显示），并开始下载原图，无需等待 JS 激活
 // 首屏默认壁纸预加载一张；其他壁纸模式挂载后再读取本地图库。
-const bgPreloadScript = `(function(){try{var d=JSON.parse(localStorage.getItem("data")||"{}");if(d.coverType&&d.coverType!=="0")return}catch(e){}var T=${JSON.stringify(bgThumbs)},i=Math.floor(Math.random()*T.length),u="/images/background"+(i+1)+".webp";window.__BG__=u;document.documentElement.style.setProperty("--bg-thumb",'url("'+T[i]+'")');var l=document.createElement("link");l.rel="preload";l.as="image";l.href=u;l.fetchPriority="high";document.head.appendChild(l)})()`;
+const bgPreloadScript = `(function(){try{var d=JSON.parse(localStorage.getItem("data")||"{}");if(d.coverType&&d.coverType!=="0")return}catch(e){}var T=${JSON.stringify(bgThumbs)},i=Math.floor(Math.random()*T.length),u="/images/background"+(i+1)+".webp";window.__BG__=u;document.documentElement.style.setProperty("--bg-thumb",'url("'+T[i]+'")');var l=document.createElement("link");l.rel="preload";l.as="image";l.href=matchMedia(${JSON.stringify(PORTRAIT_MEDIA)}).matches?u.replace("/images",${JSON.stringify(PORTRAIT_DIR)}):u;l.fetchPriority="high";document.head.appendChild(l)})()`;
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-11-01",
@@ -96,6 +99,19 @@ export default defineNuxtConfig({
   },
 
   hooks: {
+    async "nitro:config"(config) {
+      const { default: sharp } = await import("sharp");
+      await mkdir(portraitOutput, { recursive: true });
+      for (let n = 1; n <= BG_COUNT; n++) {
+        const name = "background" + n + ".webp";
+        const image = sharp(fileURLToPath(new URL("./public/images/" + name, import.meta.url)));
+        const { width, height } = await image.metadata();
+        const cropWidth = Math.min(width, Math.ceil(height * 3 / 4));
+        await image.extract({ left: Math.floor((width - cropWidth) / 2), top: 0, width: cropWidth, height })
+          .webp({ quality: 80 }).toFile(join(portraitOutput, name));
+      }
+      (config.publicAssets ??= []).push({ dir: portraitOutput, baseURL: PORTRAIT_DIR });
+    },
     // 盒子、设置页和播放器等分包在用到时再加载。
     "build:manifest": (manifest) => {
       for (const file of Object.values(manifest)) {
@@ -161,9 +177,9 @@ export default defineNuxtConfig({
       cleanupOutdatedCaches: true,
       // Allow the revisioned Nuxt payload query to match the precached file.
       ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^_b$/],
-      globPatterns: ["**/*.{js,css,html,woff2,webp,svg}"],
+      globPatterns: ["**/*.{js,css,html,woff2,webp,svg,png}"],
       // 壁纸较大，按需加载后再由运行时缓存
-      globIgnores: ["**/images/background*", "**/200.html", "**/404.html"],
+      globIgnores: ["**/images/background*", "**/images/portrait/**", "**/200.html", "**/404.html"],
       runtimeCaching: [
         {
           urlPattern: ({ sameOrigin, url, request }) =>

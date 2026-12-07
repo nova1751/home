@@ -207,6 +207,10 @@ scrollbar-thumb {
   align-items: center;
   justify-content: center;
   line-height: 1;
+  svg,
+  svg * {
+    color: inherit;
+  }
   svg {
     display: block;
     width: 1em;

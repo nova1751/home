@@ -1,14 +1,9 @@
 <template>
   <div :class="['cover', { show: store.backgroundShow, revealed: bgRevealed }]">
-    <img
-      v-if="bgUrl"
-      :key="bgUrl"
-      :src="bgUrl"
-      class="bg"
-      alt="cover"
-      fetchpriority="high"
-      @animationend="imgAnimationEnd"
-    />
+    <picture v-if="bgUrl" :key="bgUrl">
+      <source v-if="bgUrl === defaultBg" :media="PORTRAIT_MEDIA" :srcset="portraitWallpaper(bgUrl)" />
+      <img :src="bgUrl" class="bg" alt="cover" fetchpriority="high" @animationend="imgAnimationEnd" />
+    </picture>
     <div :class="store.backgroundShow ? 'gray hidden' : 'gray'" />
     <Transition name="fade" mode="out-in">
       <a
@@ -24,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import { PORTRAIT_MEDIA, portraitWallpaper } from "~/utils/wallpaper";
 import { IconError } from "~/utils/icons";
 
 const store = useMainStore();
@@ -99,7 +95,8 @@ const changeBg = async (type: string) => {
   let url = "";
   try {
     url = await selectBg(type, controller.signal);
-    await decodeBg(url, controller.signal);
+    const displayUrl = url === defaultBg && matchMedia(PORTRAIT_MEDIA).matches ? portraitWallpaper(url) : url;
+    await decodeBg(displayUrl, controller.signal);
     if (id !== requestId) {
       releaseBg(url);
       return;
