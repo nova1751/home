@@ -59,21 +59,20 @@ p {
   }
 }
 
-// 卡片样式（使用 transform + will-change 固定合成层光栅化，避免 Windows 缩放起止时 DirectWrite 重对齐导致文字上下抖动）
+// 卡片样式
 .cards {
   border-radius: 6px;
   background-color: #00000040;
   backdrop-filter: blur(10px);
-  transform: scale(1);
-  will-change: transform;
-  transition: transform 0.35s var(--ease-out);
+  scale: 1;
+  transition: scale 0.35s var(--ease-out);
   @media (hover: hover) {
     &:hover:not(:active, [data-pressed]) {
-      transform: scale(var(--card-hover-scale, 1.01));
+      scale: var(--card-hover-scale, 1.01);
     }
   }
   &:is(:active, [data-pressed]) {
-    transform: scale(0.98);
+    scale: 0.98;
     transition-duration: 0.08s;
   }
   &:focus-visible {
