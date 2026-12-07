@@ -25,7 +25,13 @@ import { markRaw, type Component } from "vue";
 import { bindLyricClock } from "~/utils/lyric-clock";
 import { IconMusicOne } from "~/utils/icons";
 import { IconPlayWrong } from "~/utils/icons-lazy";
-import { getPlayerList, HttpRequestError, musicServiceUnavailable, type Song } from "~/utils/api";
+import {
+  getPlayerList,
+  HttpRequestError,
+  loadAPlayerModule,
+  musicServiceUnavailable,
+  type Song,
+} from "~/utils/api";
 
 // APlayer 体积较大，单独拆包按需加载，与歌单请求并行拉取
 const APlayerComp = shallowRef<Component | null>(null);
@@ -82,7 +88,7 @@ const loadPlaylist = async (allowAutomaticRetry: boolean) => {
         props.songId,
         props.songFallbackApi,
       ),
-      APlayerComp.value ? Promise.resolve(null) : import("@worstone/vue-aplayer"),
+      APlayerComp.value ? Promise.resolve(null) : loadAPlayerModule(),
     ]);
     if (!mounted) return;
     if (mod) APlayerComp.value = markRaw((mod.default ?? mod) as Component);
@@ -222,7 +228,14 @@ const loadMusicError = async () => {
     recoveryAttempted = true;
     try {
       if (await musicServiceUnavailable(current.url, props.songApi)) {
-        const alternate = await getPlayerList(props.songFallbackApi, props.songServer, props.songType, props.songId);
+        const alternate = await getPlayerList(
+          props.songFallbackApi,
+          props.songServer,
+          props.songType,
+          props.songId,
+          "",
+          false,
+        );
         clearTimeout(player.value?.skipForwardTimeout);
         player.value?.clearList();
         playList.value = alternate;

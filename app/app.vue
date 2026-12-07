@@ -70,6 +70,7 @@
 
 <script setup lang="ts">
 import { throttle } from "~/utils/api";
+import { promoteCursorLayer } from "~/utils/cursor";
 import { IconCloseSmall, IconHamburgerButton } from "~/utils/icons";
 import { helloInit, checkDays } from "~/utils/getTime";
 
@@ -140,6 +141,7 @@ watch(
     if (open && ready && !dialog.open) {
       dialog.showModal();
       promoteToastLayer();
+      promoteCursorLayer();
     }
     if (!open && dialog.open) dialog.close();
   },

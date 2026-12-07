@@ -7,13 +7,29 @@ interface Point {
 const OFFSET = 8;
 const lerp = (a: number, b: number, n: number) => (Math.round(a) === b ? b : (1 - n) * a + n * b);
 
+let promoteCursor: (() => void) | null = null;
+export const promoteCursorLayer = () => promoteCursor?.();
+
 const cursorInit = () => {
   if (!window.matchMedia("(pointer: fine)").matches) return () => {};
 
   const cursor = document.createElement("div");
   cursor.id = "cursor";
+  cursor.setAttribute("popover", "manual");
   cursor.classList.add("xs-hidden", "hidden");
   document.body.append(cursor);
+
+  const promote = () => {
+    if (typeof cursor.showPopover !== "function") return;
+    try {
+      if (cursor.matches(":popover-open")) cursor.hidePopover();
+      cursor.showPopover();
+    } catch {
+      // Ignore if disconnected or unsupported
+    }
+  };
+  promoteCursor = promote;
+  promote();
 
   const style = document.createElement("style");
   style.innerHTML = `* {cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' width='10px' height='10px'><circle cx='4' cy='4' r='4' fill='white' /></svg>") 4 4, auto !important}`;
@@ -57,6 +73,7 @@ const cursorInit = () => {
   document.addEventListener("mouseup", onUp);
 
   return () => {
+    if (promoteCursor === promote) promoteCursor = null;
     cancelAnimationFrame(frame);
     document.removeEventListener("mousemove", onMove);
     document.documentElement.removeEventListener("mouseenter", onEnter);

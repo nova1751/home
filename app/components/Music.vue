@@ -132,6 +132,7 @@ import {
   IconVolumeSmall,
 } from "~/utils/icons-lazy";
 import siteLinks from "~/assets/data/siteLinks.json";
+import { promoteCursorLayer } from "~/utils/cursor";
 
 const store = useMainStore();
 const config = useRuntimeConfig().public;
@@ -199,6 +200,7 @@ watch(
     if (dialog && open && !dialog.open) {
       dialog.showModal();
       promoteToastLayer();
+      promoteCursorLayer();
       playerRef.value?.showList();
     }
   },

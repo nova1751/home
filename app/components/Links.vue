@@ -24,6 +24,8 @@
         target="_blank"
         rel="noopener"
         :style="{ '--i': index % 6 }"
+        @pointerover="warmMusicLink(item.name)"
+        @focusin="warmMusicLink(item.name)"
         @click="openMusic($event, item.name)"
       >
         <Icon :icon="siteIcon[item.icon] ?? IconLink" :size="26" aria-hidden="true" />
@@ -46,9 +48,11 @@ import {
   type IconDef,
 } from "~/utils/icons";
 import siteLinks from "~/assets/data/siteLinks.json";
+import { warmUpMusic } from "~/utils/api";
 
 const store = useMainStore();
-const playerConfigured = !!useRuntimeConfig().public.songId;
+const config = useRuntimeConfig().public;
+const playerConfigured = !!config.songId;
 
 // 网站链接图标
 const siteIcon: Record<string, IconDef> = {
@@ -59,6 +63,12 @@ const siteIcon: Record<string, IconDef> = {
   Book: IconBook,
   Fire: IconFire,
   LaptopCode: IconLaptopCode,
+};
+
+const warmMusicLink = (name: string) => {
+  if (name === "音乐" && store.musicClick && playerConfigured && !store.musicLoadFailed) {
+    warmUpMusic(config);
+  }
 };
 
 // Keep the real link available, including modified clicks and before hydration.

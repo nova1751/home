@@ -19,6 +19,8 @@
 </template>
 
 <script setup lang="ts">
+import { promoteCursorLayer } from "~/utils/cursor";
+
 const toasts = useToasts();
 const toastRevision = useToastRevision();
 const host = ref<HTMLElement | null>(null);
@@ -29,6 +31,7 @@ const promote = () => {
   try {
     if (el.matches(":popover-open")) el.hidePopover();
     el.showPopover();
+    promoteCursorLayer();
   } catch {
     // Ignore if disconnected or unsupported
   }

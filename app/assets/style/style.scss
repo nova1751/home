@@ -147,8 +147,10 @@ p {
 // 自定义鼠标（使用 translate 走合成层，避免每帧触发布局重排）
 #cursor {
   position: fixed;
-  left: 0;
-  top: 0;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   width: 18px;
   height: 18px;
   background: #fff;

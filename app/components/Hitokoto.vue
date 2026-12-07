@@ -4,7 +4,7 @@
     class="hitokoto"
     :inert="store.musicOpenState"
     :class="{ 'mobile-music': mobileMusic }"
-    @mouseenter="openMusicShow = true"
+    @mouseenter="onCardEnter"
     @mouseleave="openMusicShow = false"
     @click.stop
   >
@@ -16,6 +16,7 @@
         class="open-music"
         :class="{ 'open-music-visible': mobileMusic || openMusicShow }"
         aria-controls="music-controls"
+        @focusin="warmMusic"
         @click="openMusicPanel"
       >
         <Icon :icon="IconMusicMenu" :size="18" color="#efefef" aria-hidden="true" />
@@ -33,12 +34,20 @@
 </template>
 
 <script setup lang="ts">
-import { debounce, getHitokoto } from "~/utils/api";
+import { debounce, getHitokoto, warmUpMusic } from "~/utils/api";
 import { IconError, IconMusicMenu } from "~/utils/icons";
 
 const props = defineProps<{ playerConfigured: boolean }>();
 const store = useMainStore();
+const config = useRuntimeConfig().public;
 const mobileMusic = computed(() => props.playerConfigured && store.mobileFuncState);
+const warmMusic = () => {
+  if (props.playerConfigured) warmUpMusic(config);
+};
+const onCardEnter = () => {
+  openMusicShow.value = true;
+  warmMusic();
+};
 const openMusicPanel = () => {
   store.musicLoaded = true;
   store.musicOpenState = true;

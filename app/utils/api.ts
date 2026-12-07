@@ -37,21 +37,106 @@ function mediaUrl(value: unknown, base: URL) {
  * 音乐播放器
  */
 
+// 与博客一致：仅缓存主接口歌单 15 分钟，兼顾打开速度与歌单更新时效；并发请求自动去重
+const PLAYLIST_CACHE_TTL_MS = 15 * 60 * 1000;
+const pendingPlaylists = new Map<string, Promise<Song[]>>();
+
+function readPlaylistCache(key: string): Song[] | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) ?? "null") as { exp?: number; data?: Song[] } | null;
+    if (raw && typeof raw.exp === "number" && raw.exp > Date.now() && Array.isArray(raw.data) && raw.data.length) {
+      return raw.data;
+    }
+    if (raw) localStorage.removeItem(key);
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writePlaylistCache(key: string, list: Song[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ exp: Date.now() + PLAYLIST_CACHE_TTL_MS, data: list }));
+  } catch {
+    // ignore quota/private-mode errors
+  }
+}
+
 // 获取音乐播放列表
-export const getPlayerList = async (
+export const getPlayerList = (
   api: string,
   server: string,
   type: string,
   id: string,
   fallbackApi = "",
+  useCache = true,
 ): Promise<Song[]> => {
-  try {
-    return await loadPlayerList(api, server, type, id);
-  } catch (error) {
-    if (!fallbackApi || (error instanceof HttpRequestError && error.status < 500)) throw error;
-    return loadPlayerList(fallbackApi, server, type, id);
+  const key = `music-list:v1:${api}:${server}:${type}:${id}`;
+  if (useCache) {
+    const cached = readPlaylistCache(key);
+    if (cached) return Promise.resolve(cached);
   }
+  const existing = pendingPlaylists.get(key);
+  if (existing) return existing;
+
+  const request = (async () => {
+    try {
+      const list = await loadPlayerList(api, server, type, id);
+      if (useCache) writePlaylistCache(key, list);
+      return list;
+    } catch (error) {
+      if (!fallbackApi || (error instanceof HttpRequestError && error.status < 500)) throw error;
+      // 备用接口结果不写入本地缓存，下次访问继续优先尝试主接口
+      return loadPlayerList(fallbackApi, server, type, id);
+    }
+  })().finally(() => {
+    pendingPlaylists.delete(key);
+  });
+
+  pendingPlaylists.set(key, request);
+  return request;
 };
+
+let aplayerModulePromise: Promise<typeof import("@worstone/vue-aplayer")> | undefined;
+export const loadAPlayerModule = () => {
+  if (!aplayerModulePromise) {
+    aplayerModulePromise = import("@worstone/vue-aplayer").catch((error) => {
+      aplayerModulePromise = undefined;
+      throw error;
+    });
+  }
+  return aplayerModulePromise;
+};
+
+let musicWarmed = false;
+/** 在悬停或聚焦音乐入口时静默预热前端分包与歌单，不触发播放也不弹出错误提示。 */
+export function warmUpMusic(config: {
+  songApi: string;
+  songFallbackApi?: string;
+  songServer: string;
+  songType: string;
+  songId: string;
+}) {
+  if (!import.meta.client || musicWarmed || !config.songId || !config.songApi) return;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (conn?.saveData || /2g/.test(conn?.effectiveType ?? "")) return;
+  musicWarmed = true;
+  void import("~/components/Music.vue").catch(() => {
+    musicWarmed = false;
+  });
+  void loadAPlayerModule().catch(() => {
+    musicWarmed = false;
+  });
+  void getPlayerList(
+    config.songApi,
+    config.songServer,
+    config.songType,
+    config.songId,
+    config.songFallbackApi,
+  ).catch(() => {
+    musicWarmed = false;
+  });
+}
 
 async function loadPlayerList(api: string, server: string, type: string, id: string): Promise<Song[]> {
   const endpoint = new URL(api, window.location.href);

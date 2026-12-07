@@ -193,6 +193,57 @@ test("lazy music panel, playlist modal, and post-mount settings Spacebar guard",
   const discColor = await icon.evaluate((el) => getComputedStyle(el).color);
   await expect(icon.locator("path").first()).toHaveCSS("fill", discColor);
   await expect(icon.locator("path").nth(1)).not.toHaveCSS("stroke", discColor);
+
+  // Custom cursor halo must remain painted above the top-layer playlist <dialog>
+  await page.mouse.move(120, 120);
+  await expect
+    .poll(() =>
+      page.locator("#cursor").evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.abs(r.left - 112) < 2 && Math.abs(r.top - 112) < 2;
+      }),
+    )
+    .toBe(true);
+  const cursorPt = await page.locator("#cursor").evaluate(async (el) => {
+    const cursor = el as HTMLElement;
+    const dialog = document.querySelector<HTMLElement>("dialog.music-list")!;
+    dialog.dataset.prevBg = dialog.style.background;
+    dialog.dataset.prevFilter = dialog.style.backdropFilter;
+    cursor.dataset.prevBg = cursor.style.background;
+    cursor.dataset.prevOpacity = cursor.style.opacity;
+    cursor.dataset.prevTransition = cursor.style.transition;
+    dialog.style.background = "rgb(0, 0, 255)";
+    dialog.style.backdropFilter = "none";
+    cursor.style.transition = "none";
+    cursor.style.background = "rgb(0, 255, 0)";
+    cursor.style.opacity = "1";
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const r = cursor.getBoundingClientRect();
+    return {
+      popoverOpen: cursor.matches(":popover-open"),
+      x: Math.round(r.left + r.width / 2),
+      y: Math.round(r.top + r.height / 2),
+    };
+  });
+  expect(cursorPt.popoverOpen).toBe(true);
+  const cursorPng = await page.screenshot({
+    clip: { x: cursorPt.x, y: cursorPt.y, width: 1, height: 1 },
+  });
+  const { data: cursorPixel } = await sharp(cursorPng)
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  expect(cursorPixel[1]).toBeGreaterThan(200);
+  expect(cursorPixel[2]).toBeLessThan(20);
+  await page.locator("#cursor").evaluate((el) => {
+    const cursor = el as HTMLElement;
+    const dialog = document.querySelector<HTMLElement>("dialog.music-list")!;
+    dialog.style.background = dialog.dataset.prevBg ?? "";
+    dialog.style.backdropFilter = dialog.dataset.prevFilter ?? "";
+    cursor.style.background = cursor.dataset.prevBg ?? "";
+    cursor.style.opacity = cursor.dataset.prevOpacity ?? "";
+    cursor.style.transition = cursor.dataset.prevTransition ?? "";
+  });
+
   await close.click();
   await expect(page.locator(".music-list")).toBeHidden();
 
@@ -287,16 +338,23 @@ test("musicClick modal shows error, fallback link, and recovers on retry after 4
     el.dataset.prevBg = el.style.background;
     el.dataset.prevColor = el.style.color;
     el.dataset.prevFilter = el.style.backdropFilter;
+    el.dataset.prevTransition = el.style.transition;
+    el.dataset.prevOpacity = el.style.opacity;
+    el.dataset.prevTransform = el.style.transform;
     dialog.style.background = "rgb(0, 0, 255)";
     dialog.style.backdropFilter = "none";
+    el.style.transition = "none";
+    el.style.transform = "none";
+    el.style.opacity = "1";
     el.style.background = "rgb(255, 0, 0)";
     el.style.color = "rgb(255, 0, 0)";
     el.style.backdropFilter = "none";
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const rect = el.getBoundingClientRect();
     return {
       popoverOpen: Boolean(host?.matches(":popover-open")),
-      x: Math.round(rect.left + 8),
-      y: Math.round(rect.top + rect.height / 2),
+      x: Math.round(rect.left + rect.width / 2),
+      y: Math.round(rect.top + 4),
     };
   });
   expect(pt.popoverOpen).toBe(true);
@@ -312,6 +370,9 @@ test("musicClick modal shows error, fallback link, and recovers on retry after 4
     el.style.background = el.dataset.prevBg ?? "";
     el.style.color = el.dataset.prevColor ?? "";
     el.style.backdropFilter = el.dataset.prevFilter ?? "";
+    el.style.transition = el.dataset.prevTransition ?? "";
+    el.style.opacity = el.dataset.prevOpacity ?? "";
+    el.style.transform = el.dataset.prevTransform ?? "";
   });
   await expect(page.locator(".music-list .list-actions a")).toHaveAttribute(
     "href",
@@ -394,4 +455,49 @@ test("all five social icons survive an offline reload after the first visit", as
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect.poll(decoded).toBe(5);
+});
+
+test("hovering hitokoto warms up music and caches the playlist for 15 minutes", async ({ page }) => {
+  let playlistRequests = 0;
+  const { pageErrors, hydrationWarnings } = await mockSiteApis(page, {
+    onRequest: (url) => {
+      if (url.includes("meting") || url.includes("music.refrain.site")) playlistRequests += 1;
+    },
+  });
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  expect(playlistRequests).toBe(0);
+
+  // Hovering the Hitokoto card warms up the playlist without mounting controls
+  await page.locator(".hitokoto").hover();
+  await expect.poll(() => playlistRequests).toBe(1);
+  await expect(page.locator("#music-controls")).toHaveCount(0);
+
+  // Clicking open reuses the warmed 15-minute cache without another network request
+  await page.locator(".hitokoto .open-music").click();
+  await expect(page.locator("#music-controls")).toBeVisible();
+  expect(playlistRequests).toBe(1);
+
+  // Reloading within the 15-minute TTL reuses localStorage cache (0 extra API calls)
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator(".hitokoto").hover();
+  await page.locator(".hitokoto .open-music").click();
+  await expect(page.locator("#music-controls")).toBeVisible();
+  expect(playlistRequests).toBe(1);
+
+  // An expired cache entry refetches cleanly on the next visit
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("music-list:v1:")) {
+        const entry = JSON.parse(localStorage.getItem(key) || "{}");
+        localStorage.setItem(key, JSON.stringify({ ...entry, exp: Date.now() - 1000 }));
+      }
+    }
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator(".hitokoto").hover();
+  await expect.poll(() => playlistRequests).toBe(2);
+
+  expect(pageErrors).toEqual([]);
+  expect(hydrationWarnings).toEqual([]);
 });
