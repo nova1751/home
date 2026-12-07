@@ -14,10 +14,12 @@
     "dev": "nuxt dev --host",
     "build": "nuxt generate",
     "generate": "nuxt generate",
-    "preview": "npx serve .output/public",
+    "preview": "node scripts/serve-static.mjs",
     "postinstall": "nuxt prepare",
     "format": "prettier --write app/",
-    "lint": "eslint . --fix"
+    "lint": "eslint . --fix",
+    "typecheck": "nuxt typecheck",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@worstone/vue-aplayer": "^1.0.8",
@@ -26,11 +28,14 @@
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.17.0",
+    "@playwright/test": "1.65.0",
+    "@types/node": "^26.6.11",
     "@vite-pwa/nuxt": "^1.1.1",
     "eslint": "^10.14.0",
     "prettier": "^3.9.10",
     "sass-embedded": "^1.108.1",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.4.1"
   },
   "pnpm": {
     "overrides": {

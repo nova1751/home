@@ -1,0 +1,298 @@
+import { expect, test, type Page } from "@playwright/test";
+
+type TestWindow = Window & { __playCalls?: number };
+
+const SILENT_WAV = Buffer.from(
+  "524946462c00000057415645666d7420100000000100010044ac0000885801000200100064617461080000000000000000000000",
+  "hex",
+);
+
+const DEFAULT_PLAYLIST = [
+  {
+    name: "测试歌曲",
+    artist: "测试歌手",
+    url: "https://mock.local/a.wav",
+    cover: "",
+    lrc: "data:text/plain,[00:00.00]测试歌词",
+  },
+  {
+    name: "第二首歌",
+    artist: "测试歌手",
+    url: "https://mock.local/b.wav",
+    cover: "",
+    lrc: "data:text/plain,[00:00.00]第二句歌词",
+  },
+];
+
+async function mockSiteApis(
+  page: Page,
+  options: {
+    playlistDelayMs?: number;
+    shouldFailPlaylist?: () => boolean;
+    playlistBody?: typeof DEFAULT_PLAYLIST;
+    onRequest?: (url: string) => void;
+  } = {},
+) {
+  const pageErrors: string[] = [];
+  const hydrationWarnings: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (message) => {
+    const text = message.text();
+    if (/hydration/i.test(text)) hydrationWarnings.push(text);
+  });
+
+  await page.route("**/api/weather/local", (route) => {
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        city: "杭州",
+        location: "120.16,30.27",
+        now: {
+          icon: "100",
+          text: "晴",
+          temp: "22",
+          humidity: "55",
+          windDir: "东风",
+          windScale: "2",
+        },
+      }),
+    });
+  });
+
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
+    const url = route.request().url();
+    options.onRequest?.(url);
+
+    if (url.includes("hitokoto.cn")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ hitokoto: "测试一言内容", from: "测试作者" }),
+      });
+    }
+    if (url.startsWith("https://mock.local/")) {
+      return route.fulfill({ status: 200, contentType: "audio/wav", body: SILENT_WAV });
+    }
+    if (url.includes("meting") || url.includes("music.refrain.site")) {
+      if (options.playlistDelayMs) {
+        await new Promise((resolve) => setTimeout(resolve, options.playlistDelayMs));
+      }
+      if (options.shouldFailPlaylist?.()) {
+        return route.fulfill({ status: 404, body: "Not found" });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(options.playlistBody ?? DEFAULT_PLAYLIST),
+      });
+    }
+    return route.fulfill({ status: 204, body: "" });
+  });
+
+  return { pageErrors, hydrationWarnings };
+}
+
+test("desktop initial load renders clock, weather, hitokoto and keeps music lazy", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  const { pageErrors, hydrationWarnings } = await mockSiteApis(page);
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.locator(".time .text")).toHaveText(/\d{2}:\d{2}:\d{2}/);
+  await expect(page.locator(".weather")).toContainText("杭州");
+  await expect(page.locator(".hitokoto .text")).toContainText("测试一言内容");
+  expect(requests.some((url) => /aplayer|Music\.|meting|music\.refrain\.site/i.test(url))).toBe(
+    false,
+  );
+  expect(pageErrors).toEqual([]);
+  expect(hydrationWarnings).toEqual([]);
+});
+
+test("time capsule, settings dialog, summary Spacebar guard, and localStorage persistence", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  const { pageErrors, hydrationWarnings } = await mockSiteApis(page);
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator(".description").click();
+  await expect(page.locator(".time-capsule")).toBeVisible();
+  await expect(page.locator(".time-capsule [role='progressbar']")).toHaveCount(4);
+
+  await page.locator(".box .setting").click();
+  await expect(page.locator("dialog.settings-dialog[open]")).toBeVisible();
+
+  const customDetails = page.locator(".setting details", { hasText: "个性化调整" });
+  const customSummary = customDetails.locator("summary");
+  await customSummary.focus();
+  await page.keyboard.press("Space");
+  await expect(customDetails).toHaveJSProperty("open", true);
+  await expect(page.locator("#music-controls")).toHaveCount(0);
+  expect(requests.some((url) => /aplayer|Music\.|meting|music\.refrain\.site/i.test(url))).toBe(
+    false,
+  );
+
+  await page.keyboard.press("Space");
+  await expect(customDetails).toHaveJSProperty("open", false);
+  await page.keyboard.press("Space");
+  await expect(customDetails).toHaveJSProperty("open", true);
+
+  const firstSwitch = page.locator(".setting [role='switch']").first();
+  const beforeChecked = await firstSwitch.getAttribute("aria-checked");
+  await firstSwitch.click();
+  const afterChecked = await firstSwitch.getAttribute("aria-checked");
+  expect(afterChecked).not.toBe(beforeChecked);
+
+  const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem("data") || "{}"));
+  expect(persisted.siteStartShow).toBe(afterChecked === "true");
+
+  // Verify legacy localStorage data migration without persistVersion, and intentional mute preservation
+  await page.evaluate(() => {
+    localStorage.setItem("data", JSON.stringify({ musicVolume: 0 }));
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  const migrated = await page.evaluate(() => JSON.parse(localStorage.getItem("data") || "{}"));
+  expect(migrated.musicVolume).toBe(0.7);
+  expect(migrated.persistVersion).toBe(2);
+
+  await page.evaluate(() => {
+    localStorage.setItem("data", JSON.stringify({ musicVolume: 0, persistVersion: 2 }));
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  const muted = await page.evaluate(() => JSON.parse(localStorage.getItem("data") || "{}"));
+  expect(muted.musicVolume).toBe(0);
+
+  expect(pageErrors).toEqual([]);
+  expect(hydrationWarnings).toEqual([]);
+});
+
+test("lazy music panel, playlist modal, and post-mount settings Spacebar guard", async ({
+  page,
+}) => {
+  const { pageErrors, hydrationWarnings } = await mockSiteApis(page);
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator(".hitokoto").hover();
+  await page.locator(".hitokoto .open-music").click();
+  await expect(page.locator("#music-controls")).toBeVisible();
+  await expect(page.locator(".volume-slider")).toBeAttached();
+
+  await page.locator("#music-controls button", { hasText: "音乐列表" }).click();
+  const playlist = page.locator(".music-list .aplayer-list");
+  await expect(playlist).toBeVisible();
+  await expect(playlist.locator("li")).toHaveCount(2);
+  await expect(playlist).toContainText("测试歌曲");
+
+  await page.locator(".music-list .close").click();
+  await expect(page.locator(".music-list")).toBeHidden();
+
+  await page.locator(".description").click();
+  await page.locator(".box .setting").click();
+  await expect(page.locator("dialog.settings-dialog[open]")).toBeVisible();
+  await page.locator(".setting summary", { hasText: "个性化调整" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
+
+  expect(pageErrors).toEqual([]);
+  expect(hydrationWarnings).toEqual([]);
+});
+
+test("cold-start first Spacebar press loads and starts playback immediately", async ({ page }) => {
+  const { pageErrors, hydrationWarnings } = await mockSiteApis(page, { playlistDelayMs: 80 });
+  await page.addInitScript(() => {
+    const win = window as TestWindow;
+    win.__playCalls = 0;
+    const pausedState = new WeakMap<HTMLMediaElement, boolean>();
+    HTMLMediaElement.prototype.play = function () {
+      win.__playCalls = (win.__playCalls ?? 0) + 1;
+      pausedState.set(this, false);
+      Object.defineProperty(this, "paused", {
+        configurable: true,
+        get: () => pausedState.get(this) ?? true,
+      });
+      this.dispatchEvent(new Event("play"));
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () {
+      pausedState.set(this, true);
+      Object.defineProperty(this, "paused", {
+        configurable: true,
+        get: () => pausedState.get(this) ?? true,
+      });
+      this.dispatchEvent(new Event("pause"));
+    };
+  });
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.keyboard.press("Space");
+  await expect
+    .poll(() => page.evaluate(() => (window as TestWindow).__playCalls ?? 0))
+    .toBeGreaterThanOrEqual(1);
+  await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "暂停");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
+  expect(pageErrors).toEqual([]);
+  expect(hydrationWarnings).toEqual([]);
+});
+
+test("musicClick modal shows error, fallback link, and recovers on retry after 404", async ({
+  page,
+}) => {
+  let shouldFailPlaylist = true;
+  const { pageErrors, hydrationWarnings } = await mockSiteApis(page, {
+    shouldFailPlaylist: () => shouldFailPlaylist,
+    playlistBody: [
+      {
+        name: "重试成功曲目",
+        artist: "测试歌手",
+        url: "https://mock.local/a.wav",
+        cover: "",
+        lrc: "data:text/plain,[00:00.00]歌词",
+      },
+      {
+        name: "重试第二首",
+        artist: "测试歌手",
+        url: "https://mock.local/b.wav",
+        cover: "",
+        lrc: "data:text/plain,[00:00.00]歌词2",
+      },
+    ],
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("data", JSON.stringify({ musicClick: true, persistVersion: 2 }));
+  });
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator(".link-all a", { hasText: "音乐" }).click();
+  await expect(page.locator(".music-list .list-status")).toHaveText("歌单暂不可用");
+  await expect(page.locator(".music-list .list-actions a")).toHaveAttribute(
+    "href",
+    "https://blog.refrain.site/music",
+  );
+
+  shouldFailPlaylist = false;
+  await page.locator(".music-list .list-actions button", { hasText: "重试" }).click();
+  await expect(page.locator(".music-list .aplayer-list")).toContainText("重试成功曲目");
+  await expect(page.locator(".music-list .list-state")).toHaveCount(0);
+
+  expect(pageErrors).toEqual([]);
+  expect(hydrationWarnings).toEqual([]);
+});
+
+test("mobile menu drawer and widget toggle work @mobile", async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  const { pageErrors, hydrationWarnings } = await mockSiteApis(page);
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator("button.menu").click();
+  await expect(page.locator("#site-panel")).toBeVisible();
+  await page.locator(".widget-toggle").click();
+  await expect(page.locator(".hitokoto")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(pageErrors).toEqual([]);
+  expect(hydrationWarnings).toEqual([]);
+});

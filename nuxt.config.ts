@@ -112,7 +112,8 @@ export default defineNuxtConfig({
           if (tag.startsWith("<link") && !/\brel="(?:stylesheet|modulepreload|preload)"/.test(tag))
             continue;
           const resource = tag.match(/\s(?:src|href)="(\/[^/"][^"]*)"/)?.[1];
-          if (resource) required.add(resource.split("?", 1)[0]);
+          const pathname = resource?.split("?", 1)[0];
+          if (pathname) required.add(pathname);
         }
         return {
           manifest: entries.filter(({ url }) => required.has(`/${url.replace(/^\//, "")}`)),

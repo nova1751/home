@@ -14,7 +14,7 @@ export const getCurrentTime = () => {
     hour: pad(time.getHours()),
     minute: pad(time.getMinutes()),
     second: pad(time.getSeconds()),
-    weekday: weekdays[time.getDay()],
+    weekday: weekdays[time.getDay()] ?? "",
   };
 };
 
@@ -26,8 +26,7 @@ export const getTimeCapsule = () => {
   const todayPassHoursPercent = (todayPassHours / 24) * 100;
 
   // 周进度
-  const weeks = [7, 1, 2, 3, 4, 5, 6];
-  const weekDay = weeks[new Date().getDay()];
+  const weekDay = new Date().getDay() || 7;
   const weekDayPassPercent = (weekDay / 7) * 100;
 
   // 月进度

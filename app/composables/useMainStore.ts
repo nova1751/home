@@ -59,22 +59,25 @@ function buildStore() {
   });
 
   if (import.meta.client) {
+    const saveState = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(PERSIST_KEYS.map((k) => [k, store[k]]))));
+      } catch { /* ignore */ }
+    };
+
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") as Record<string, unknown>;
       for (const k of PERSIST_KEYS) if (k in raw && raw[k] !== undefined) (store as Record<string, unknown>)[k] = raw[k];
-      if (!("persistVersion" in raw) && raw.musicVolume === 0) store.musicVolume = 0.7;
-      store.persistVersion = 2;
+      if (!("persistVersion" in raw)) {
+        if (raw.musicVolume === 0) store.musicVolume = 0.7;
+        store.persistVersion = 2;
+        if (Object.keys(raw).length > 0) saveState();
+      } else {
+        store.persistVersion = 2;
+      }
     } catch { /* ignore */ }
 
-    watch(
-      () => PERSIST_KEYS.map((k) => store[k]),
-      () => {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(PERSIST_KEYS.map((k) => [k, store[k]]))));
-        } catch { /* ignore */ }
-      },
-      { flush: "post" },
-    );
+    watch(() => PERSIST_KEYS.map((k) => store[k]), saveState, { flush: "post" });
   }
   return store;
 }

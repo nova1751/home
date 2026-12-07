@@ -10,7 +10,7 @@ on:
 jobs:
   build:
     name: Build Website
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       # 检出 Git 仓库
@@ -31,12 +31,28 @@ jobs:
       # 代码检查
       - name: Lint
         run: pnpm exec eslint .
+      # 类型检查
+      - name: Type check
+        run: pnpm typecheck
       # 构建静态站点
       - name: Build Website
         run: pnpm build
+      # 端到端测试
+      - name: End-to-end tests
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
+        run: pnpm test:e2e
       # 上传构建产物
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Home
           path: .output/public
+      # 上传失败测试追踪
+      - name: Upload failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
