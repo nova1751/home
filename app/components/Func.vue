@@ -139,9 +139,9 @@ onBeforeUnmount(() => {
       font-size: 1.1rem;
       text-align: center;
       .date {
-        font-family: var(--numeric-text);
+        font-variant-numeric: tabular-nums;
         text-overflow: ellipsis;
-        overflow-x: hidden;
+        overflow: hidden;
         white-space: nowrap;
       }
       .text {

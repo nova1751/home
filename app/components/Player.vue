@@ -339,7 +339,7 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
           background: #ffffff26 !important;
           border-radius: 6px !important;
         }
-        .aplayer-list-index { font-family: var(--numeric-text); }
+        .aplayer-list-index { font-variant-numeric: tabular-nums; }
         .aplayer-list-index,
         .aplayer-list-author {
           color: #efefef;

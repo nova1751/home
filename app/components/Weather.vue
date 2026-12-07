@@ -1,9 +1,11 @@
 <template>
   <div ref="weatherCard" class="weather">
     <template v-if="weather">
-      <span class="weather-city" :title="weather.city">{{ weather.city }}</span>
-      <span>{{ weather.text }}&nbsp;{{ weather.temp }}℃</span>
-      <span v-if="wind" class="sm-hidden">{{ wind }}</span>
+      <span class="weather-city">{{ weather.city }}</span>
+      <span class="weather-detail" :title="weatherDetail">
+        <span>{{ weather.text }}&nbsp;{{ weather.temp }}℃</span>
+        <span v-if="wind" class="weather-wind sm-hidden">{{ wind }}</span>
+      </span>
     </template>
     <span v-else>{{ loading ? "天气加载中" : "天气暂不可用" }}</span>
   </div>
@@ -20,6 +22,10 @@ const wind = computed(() => {
   const { windDir, windScale } = weather.value;
   const direction = windDir && !windDir.endsWith("风") ? windDir + "风" : windDir;
   return [direction, windScale && windScale + " 级"].filter(Boolean).join(" ");
+});
+const weatherDetail = computed(() => {
+  if (!weather.value) return "";
+  return [`${weather.value.text} ${weather.value.temp}℃`, wind.value].filter(Boolean).join(" ");
 });
 let observer: IntersectionObserver | undefined;
 
@@ -62,11 +68,20 @@ onBeforeUnmount(() => observer?.disconnect());
   gap: 0.35em;
   width: 100%;
   white-space: nowrap;
+  overflow: hidden;
 }
 
 .weather-city {
+  flex: 0 0 auto;
+}
+
+.weather-detail {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.weather-wind {
+  margin-inline-start: 0.35em;
 }
 </style>

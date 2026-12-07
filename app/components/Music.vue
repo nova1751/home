@@ -261,11 +261,12 @@ watch(volumeNum, (value) => {
       color: inherit;
       cursor: pointer;
       font: inherit;
+      line-height: 22px;
       padding: 2px 8px;
       border-radius: 6px;
       margin: 0 6px;
       text-overflow: ellipsis;
-      overflow-x: hidden;
+      overflow: hidden;
       white-space: nowrap;
       transition: background-color 0.3s;
       &:hover { background: #ffffff4d; }
@@ -310,7 +311,7 @@ watch(volumeNum, (value) => {
       width: 100%;
       text-align: center;
       text-overflow: ellipsis;
-      overflow-x: hidden;
+      overflow: hidden;
       white-space: nowrap;
       animation: fade 0.3s;
       &.retry-status {
