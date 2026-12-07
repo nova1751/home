@@ -1,4 +1,4 @@
-import { shallowRef } from "vue";
+import { ref, shallowRef } from "vue";
 import type { IconDef } from "~/utils/icons";
 
 export interface ToastOptions {
@@ -14,6 +14,7 @@ export interface ToastItem extends ToastOptions {
 }
 
 const toasts = shallowRef<ToastItem[]>([]);
+const toastRevision = ref(0);
 const timers = new Map<number, ReturnType<typeof setTimeout>>();
 let seq = 0;
 
@@ -39,15 +40,25 @@ export function showToast(input: string | ToastOptions) {
       const prev = timers.get(existing.id);
       if (prev) clearTimeout(prev);
       if (duration > 0) timers.set(existing.id, setTimeout(() => dismiss(existing.id), duration));
+      toastRevision.value += 1;
       return;
     }
   }
 
   const id = ++seq;
   toasts.value = [...toasts.value, { id, ...opts }];
+  toastRevision.value += 1;
   if (duration > 0) timers.set(id, setTimeout(() => dismiss(id), duration));
 }
 
 export function useToasts() {
   return toasts;
+}
+
+export function useToastRevision() {
+  return toastRevision;
+}
+
+export function promoteToastLayer() {
+  if (toasts.value.length) toastRevision.value += 1;
 }

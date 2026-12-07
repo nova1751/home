@@ -137,7 +137,10 @@ watch(
     if (open) setLoaded.value = true;
     const dialog = settingsDialog.value;
     if (!dialog) return;
-    if (open && ready && !dialog.open) dialog.showModal();
+    if (open && ready && !dialog.open) {
+      dialog.showModal();
+      promoteToastLayer();
+    }
     if (!open && dialog.open) dialog.close();
   },
   { flush: "post" },

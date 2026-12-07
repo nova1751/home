@@ -1,25 +1,73 @@
 <template>
-  <TransitionGroup name="toast" tag="div" class="toast-stack" role="status" aria-live="polite">
-    <div v-for="item in toasts" :key="item.id" class="toast-pill">
-      <Icon v-if="item.icon" :icon="item.icon" :size="16" color="#efefef" aria-hidden="true" />
-      <span class="toast-text">
-        <strong v-if="item.strong">{{ item.strong }}</strong>{{ item.message }}
-      </span>
-    </div>
-  </TransitionGroup>
+  <div ref="host" class="toast-host" popover="manual">
+    <TransitionGroup
+      name="toast"
+      tag="div"
+      class="toast-stack"
+      role="status"
+      aria-live="polite"
+      @after-leave="onAfterLeave"
+    >
+      <div v-for="item in toasts" :key="item.id" class="toast-pill">
+        <Icon v-if="item.icon" :icon="item.icon" :size="16" color="#efefef" aria-hidden="true" />
+        <span class="toast-text">
+          <strong v-if="item.strong">{{ item.strong }}</strong>{{ item.message }}
+        </span>
+      </div>
+    </TransitionGroup>
+  </div>
 </template>
 
 <script setup lang="ts">
 const toasts = useToasts();
+const toastRevision = useToastRevision();
+const host = ref<HTMLElement | null>(null);
+
+const promote = () => {
+  const el = host.value;
+  if (!el || !toasts.value.length || typeof el.showPopover !== "function") return;
+  try {
+    if (el.matches(":popover-open")) el.hidePopover();
+    el.showPopover();
+  } catch {
+    // Ignore if disconnected or unsupported
+  }
+};
+
+const onAfterLeave = () => {
+  const el = host.value;
+  if (!el || toasts.value.length || typeof el.hidePopover !== "function") return;
+  try {
+    if (el.matches(":popover-open")) el.hidePopover();
+  } catch {
+    // Ignore
+  }
+};
+
+watch(toastRevision, promote, { flush: "post" });
+
+onMounted(() => {
+  if (toasts.value.length) promote();
+});
 </script>
 
 <style scoped>
-.toast-stack {
+.toast-host {
   position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 20px 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  pointer-events: none;
   z-index: 2000;
+}
+
+.toast-stack {
   display: flex;
   flex-direction: column;
   align-items: center;

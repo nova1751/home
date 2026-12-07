@@ -198,6 +198,7 @@ watch(
   ([dialog, open]) => {
     if (dialog && open && !dialog.open) {
       dialog.showModal();
+      promoteToastLayer();
       playerRef.value?.showList();
     }
   },

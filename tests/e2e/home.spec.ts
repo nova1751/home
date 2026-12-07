@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import sharp from "sharp";
 
 type TestWindow = Window & { __playCalls?: number };
 
@@ -274,6 +275,44 @@ test("musicClick modal shows error, fallback link, and recovers on retry after 4
   await page.goto("/", { waitUntil: "networkidle" });
   await page.locator(".link-all a", { hasText: "音乐" }).click();
   await expect(page.locator(".music-list .list-status")).toHaveText("歌单暂不可用");
+  const errorToast = page.locator(".toast-pill", { hasText: "播放器加载失败" });
+  await expect(errorToast).toBeVisible();
+  const pt = await errorToast.evaluate(async (pill) => {
+    const el = pill as HTMLElement;
+    await Promise.allSettled(el.getAnimations().map((animation) => animation.finished));
+    const host = el.closest(".toast-host");
+    const dialog = document.querySelector<HTMLElement>("dialog.music-list")!;
+    dialog.dataset.prevBg = dialog.style.background;
+    dialog.dataset.prevFilter = dialog.style.backdropFilter;
+    el.dataset.prevBg = el.style.background;
+    el.dataset.prevColor = el.style.color;
+    el.dataset.prevFilter = el.style.backdropFilter;
+    dialog.style.background = "rgb(0, 0, 255)";
+    dialog.style.backdropFilter = "none";
+    el.style.background = "rgb(255, 0, 0)";
+    el.style.color = "rgb(255, 0, 0)";
+    el.style.backdropFilter = "none";
+    const rect = el.getBoundingClientRect();
+    return {
+      popoverOpen: Boolean(host?.matches(":popover-open")),
+      x: Math.round(rect.left + 8),
+      y: Math.round(rect.top + rect.height / 2),
+    };
+  });
+  expect(pt.popoverOpen).toBe(true);
+  const pixelPng = await page.screenshot({ clip: { x: pt.x, y: pt.y, width: 1, height: 1 } });
+  const { data: pixel } = await sharp(pixelPng).raw().toBuffer({ resolveWithObject: true });
+  expect(pixel[0]).toBeGreaterThan(200);
+  expect(pixel[2]).toBeLessThan(20);
+  await errorToast.evaluate((pill) => {
+    const dialog = document.querySelector<HTMLElement>("dialog.music-list")!;
+    const el = pill as HTMLElement;
+    dialog.style.background = dialog.dataset.prevBg ?? "";
+    dialog.style.backdropFilter = dialog.dataset.prevFilter ?? "";
+    el.style.background = el.dataset.prevBg ?? "";
+    el.style.color = el.dataset.prevColor ?? "";
+    el.style.backdropFilter = el.dataset.prevFilter ?? "";
+  });
   await expect(page.locator(".music-list .list-actions a")).toHaveAttribute(
     "href",
     "https://blog.refrain.site/music",
