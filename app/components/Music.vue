@@ -387,6 +387,7 @@ watch(volumeNum, (value) => {
   backdrop-filter: blur(20px);
   &[open] {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
   }
   &::backdrop { background: transparent; }
