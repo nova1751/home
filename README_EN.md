@@ -72,7 +72,7 @@ VITE_SONG_API = "https://api-meting.imsyy.top"
 # Song server ( netease-netease, tencent-qq music )
 VITE_SONG_SERVER = "netease"
 # Playback type ( song-song, playlist-playlist, album-album, search-search, artist-artist )
-# Use album with an album ID for gapless playback. Cross-origin audio must support CORS.
+# Both playlists and albums support gapless playback. Select list order to hear adjacent tracks. Cross-origin audio requires CORS.
 VITE_SONG_TYPE = "playlist"
 # Playback ID
 VITE_SONG_ID = "7452421335"

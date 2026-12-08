@@ -112,7 +112,7 @@ const loadPlaylist = async (allowAutomaticRetry: boolean) => {
     const instance = new Player({
       container: container.value,
       audio: list,
-      gapless: props.songType === "album",
+      gapless: props.songType === "album" || props.songType === "playlist",
       preload: "none",
       theme: props.theme,
       volume: props.volume,
