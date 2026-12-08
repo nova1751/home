@@ -18,6 +18,7 @@ export const fetchJSON = async <T = any>(url: string, timeout = 8000): Promise<T
 export interface Song {
   name: string;
   artist: string;
+  album?: string;
   url: string;
   cover: string;
   lrc: string;
@@ -159,6 +160,7 @@ async function loadPlayerList(api: string, server: string, type: string, id: str
     playlist.push({
       name: typeof name === "string" ? name : "未知歌曲",
       artist: typeof artist === "string" ? artist : "未知歌手",
+      album: typeof track.album === "string" ? track.album : undefined,
       url,
       cover: mediaUrl(track.cover, endpoint) || mediaUrl(track.pic, endpoint),
       lrc: mediaUrl(track.lrc, endpoint) || "data:text/plain,",
