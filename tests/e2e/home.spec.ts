@@ -314,6 +314,7 @@ test("album preloads the next track and updates the homepage title and lyrics at
   await expect(page.locator("#footer .lrc-text")).toHaveText("Opening line");
   await expect(page.locator("#footer .lrc-text")).toHaveText("Final line");
   await expect(page.locator("#music-controls .name")).toContainText("Finale");
+  await expect(page.locator(".toast-text", { hasText: "Finale - Quartet" })).toBeVisible();
   await page.keyboard.press("Space");
   await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
 });
