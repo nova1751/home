@@ -139,6 +139,7 @@ VITE_SONG_API = "https://api-meting.imsyy.top"
 # 歌曲服务器 ( netease-网易云, tencent-qq音乐 )
 VITE_SONG_SERVER = "netease"
 # 播放类型 ( song-歌曲, playlist-播放列表, album-专辑, search-搜索, artist-艺术家 )
+# playlist 和 album 均支持无缝衔接；按原曲序收听时选择顺序播放。跨域音源需要支持 CORS。
 VITE_SONG_TYPE = "playlist"
 # 播放 ID
 VITE_SONG_ID = "7452421335"
@@ -206,7 +207,7 @@ make clean all
 * [Pinia](https://pinia.vuejs.org/zh/)
 * [IconPark](https://iconpark.oceanengine.com/official)
 * [xicons](https://xicons.org/)
-* [Aplayer](https://aplayer.js.org/)
+* [Aplayer](https://github.com/nova1751/aplayer)
 
 ### API
 

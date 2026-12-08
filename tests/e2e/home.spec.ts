@@ -3,10 +3,17 @@ import sharp from "sharp";
 
 type TestWindow = Window & { __playCalls?: number };
 
-const SILENT_WAV = Buffer.from(
-  "524946462c00000057415645666d7420100000000100010044ac0000885801000200100064617461080000000000000000000000",
-  "hex",
-);
+function silentWav(seconds: number) {
+  const header = Buffer.from(
+    "524946462c00000057415645666d7420100000000100010044ac000088580100020010006461746108000000", "hex",
+  );
+  const wav = Buffer.alloc(44 + 44100 * seconds * 2);
+  header.copy(wav);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.writeUInt32LE(wav.length - 44, 40);
+  return wav;
+}
+const SILENT_WAV = silentWav(4);
 
 const DEFAULT_PLAYLIST = [
   {
@@ -263,24 +270,10 @@ test("cold-start first Spacebar press loads and starts playback immediately", as
   await page.addInitScript(() => {
     const win = window as TestWindow;
     win.__playCalls = 0;
-    const pausedState = new WeakMap<HTMLMediaElement, boolean>();
-    HTMLMediaElement.prototype.play = function () {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
       win.__playCalls = (win.__playCalls ?? 0) + 1;
-      pausedState.set(this, false);
-      Object.defineProperty(this, "paused", {
-        configurable: true,
-        get: () => pausedState.get(this) ?? true,
-      });
-      this.dispatchEvent(new Event("play"));
-      return Promise.resolve();
-    };
-    HTMLMediaElement.prototype.pause = function () {
-      pausedState.set(this, true);
-      Object.defineProperty(this, "paused", {
-        configurable: true,
-        get: () => pausedState.get(this) ?? true,
-      });
-      this.dispatchEvent(new Event("pause"));
+      start.apply(this, args);
     };
   });
 
@@ -294,6 +287,35 @@ test("cold-start first Spacebar press loads and starts playback immediately", as
   await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
   expect(pageErrors).toEqual([]);
   expect(hydrationWarnings).toEqual([]);
+});
+
+test("album preloads the next track and updates the homepage title and lyrics at the boundary", async ({ page, baseURL }) => {
+  const tracks = ["Overture", "Finale"].map((name, index) => ({
+    name, artist: "Quartet", cover: "",
+    url: new URL(`/fixture/${index}.wav`, baseURL).href,
+    lrc: new URL(`/fixture/${index}.lrc`, baseURL).href,
+  }));
+  await mockSiteApis(page, { playlistBody: tracks });
+  await page.route((url) => url.href === new URL("/", baseURL).href, async (route) => {
+    const response = await route.fetch();
+    // Set the Nuxt public runtime option before the lazy player mounts.
+    const html = (await response.text()).replace("</body>", '<script>window.__NUXT__.config.public.songType = "album"</script></body>');
+    await route.fulfill({ response, body: html });
+  });
+  const wav = silentWav(2);
+  await page.route("**/fixture/*.wav", (route) => route.fulfill({ contentType: "audio/wav", body: wav }));
+  await page.route("**/fixture/*.lrc", (route) => route.fulfill({
+    contentType: "text/plain", body: "[00:00.00]" + (route.request().url().includes("0.lrc") ? "Opening line" : "Final line"),
+  }));
+  await page.goto("/", { waitUntil: "networkidle" });
+  const nextBuffer = page.waitForRequest(request => request.url() === tracks[1]!.url && request.resourceType() === "fetch");
+  await page.keyboard.press("Space");
+  await nextBuffer;
+  await expect(page.locator("#footer .lrc-text")).toHaveText("Opening line");
+  await expect(page.locator("#footer .lrc-text")).toHaveText("Final line");
+  await expect(page.locator("#music-controls .name")).toContainText("Finale");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
 });
 
 test("musicClick modal shows error, fallback link, and recovers on retry after 404", async ({
