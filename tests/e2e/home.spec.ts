@@ -291,7 +291,7 @@ test("cold-start first Spacebar press loads and starts playback immediately", as
 
 test("album preloads the next track and updates the homepage title and lyrics at the boundary", async ({ page, baseURL }) => {
   const tracks = ["Overture", "Finale"].map((name, index) => ({
-    name, artist: "Quartet", cover: "",
+    name, artist: "Quartet", album: "Continuous", cover: "",
     url: new URL(`/fixture/${index}.wav`, baseURL).href,
     lrc: new URL(`/fixture/${index}.lrc`, baseURL).href,
   }));
@@ -314,6 +314,10 @@ test("album preloads the next track and updates the homepage title and lyrics at
   await expect(page.locator("#footer .lrc-text")).toHaveText("Opening line");
   await expect(page.locator("#footer .lrc-text")).toHaveText("Final line");
   await expect(page.locator("#music-controls .name")).toContainText("Finale");
+  await expect.poll(() => page.evaluate(() => {
+    const track = navigator.mediaSession.metadata;
+    return [track?.title, track?.artist, track?.album];
+  })).toEqual(["Finale", "Quartet", "Continuous"]);
   await expect(page.locator(".toast-text", { hasText: "Finale - Quartet" })).toBeVisible();
   await page.keyboard.press("Space");
   await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
