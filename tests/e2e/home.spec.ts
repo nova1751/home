@@ -425,8 +425,15 @@ test("mobile menu drawer and widget toggle work @mobile", async ({ page, isMobil
   expect(hydrationWarnings).toEqual([]);
 });
 
-test("playlist fits a landscape phone and returns keyboard focus to its opener", async ({ page }) => {
-  await mockSiteApis(page);
+test("playlist fits a landscape phone and returns keyboard focus to its opener", async ({ page, baseURL }) => {
+  const currentLine = "A long line of lyrics ".repeat(15).trim();
+  const lrc = new URL("/fixture/long-line.lrc", baseURL).href;
+  await mockSiteApis(page, {
+    playlistBody: DEFAULT_PLAYLIST.map((track) => ({ ...track, lrc })),
+  });
+  await page.route(lrc, (route) => route.fulfill({
+    contentType: "text/plain", body: `[00:00]${currentLine}\n[03:00]playing gypsy`,
+  }));
   await page.setViewportSize({ width: 844, height: 390 });
   await page.addInitScript(() => localStorage.setItem("data", JSON.stringify({ musicClick: true, persistVersion: 2 })));
   await page.goto("/", { waitUntil: "networkidle" });
@@ -436,6 +443,14 @@ test("playlist fits a landscape phone and returns keyboard focus to its opener",
   const close = dialog.getByRole("button", { name: "关闭音乐列表" });
   await expect(close).toBeFocused();
   await expect(close).toBeInViewport({ ratio: 1 });
+  const lyrics = dialog.locator(".aplayer-lrc");
+  await expect(lyrics.locator(".aplayer-lrc-current")).toHaveText(currentLine);
+  await expect(lyrics.locator("p").nth(1)).toHaveText("playing gypsy");
+  const nextRowFits = await lyrics.evaluate((viewport) => {
+    const next = viewport.querySelector(".aplayer-lrc-current + p")!;
+    return next.getBoundingClientRect().bottom <= viewport.getBoundingClientRect().bottom + 0.5;
+  });
+  expect(nextRowFits).toBe(true);
   await page.keyboard.press("Tab");
   await expect(dialog.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Shift+Tab");
