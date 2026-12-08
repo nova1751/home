@@ -331,10 +331,9 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
       }
       li {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         box-sizing: border-box;
         height: 33px;
-        line-height: 33px;
         border-color: transparent;
         &.aplayer-list-light {
           background: #ffffff40;
