@@ -49,15 +49,19 @@ let loading = false;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
 function connect(instance: APlayer) {
-  instance.on("play", () => {
-    store.setPlayerState(false);
+  let announcedTrack: APlayer["currentTrack"] = null;
+  instance.on("play", () => store.setPlayerState(false));
+  instance.on("playing", () => {
     const track = instance.currentTrack;
-    if (track) {
-      store.setPlayerData(track.name, track.artist);
-      showToast({ message: track.name + " - " + track.artist, grouping: true, icon: IconMusicOne });
-    }
+    if (!track || announcedTrack === track) return;
+    announcedTrack = track;
+    store.setPlayerData(track.name, track.artist);
+    showToast({ message: track.name + " - " + track.artist, grouping: true, icon: IconMusicOne });
   });
-  instance.on("pause", () => store.setPlayerState(true));
+  instance.on("pause", () => {
+    announcedTrack = null;
+    store.setPlayerState(true);
+  });
   instance.on("trackchange", ({ track }) => {
     if (track) store.setPlayerData(track.name, track.artist);
   });
@@ -265,6 +269,10 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
   box-shadow: none;
   border-radius: 6px;
   font-family: "HarmonyOS_Regular", sans-serif !important;
+  // The homepage presents playback messages through its own toast.
+  :deep(.aplayer-notice) {
+    display: none;
+  }
   :deep(.aplayer-body) {
     background-color: transparent;
     .aplayer-pic {
@@ -289,8 +297,6 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
       .aplayer-lrc {
         text-align: left;
         margin: 7px 0 6px 6px;
-        // APlayer scrolls in 16px steps. A wrapped cue can use both rows.
-        height: 32px;
         &::before,
         &::after {
           display: none;
