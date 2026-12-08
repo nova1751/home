@@ -433,7 +433,11 @@ test("playlist fits a landscape phone and returns keyboard focus to its opener",
   const currentLine = "A long line of lyrics ".repeat(15).trim();
   const lrc = new URL("/fixture/long-line.lrc", baseURL).href;
   await mockSiteApis(page, {
-    playlistBody: DEFAULT_PLAYLIST.map((track) => ({ ...track, lrc })),
+    playlistBody: Array.from({ length: 20 }, (_, index) => ({
+      ...DEFAULT_PLAYLIST[index % 2],
+      name: index === 1 ? "A long track title ".repeat(12).trim() : `Track ${index + 1}`,
+      lrc,
+    })),
   });
   await page.route(lrc, (route) => route.fulfill({
     contentType: "text/plain", body: `[00:00]${currentLine}\n[03:00]playing gypsy`,
@@ -447,6 +451,17 @@ test("playlist fits a landscape phone and returns keyboard focus to its opener",
   const close = dialog.getByRole("button", { name: "关闭音乐列表" });
   await expect(close).toBeFocused();
   await expect(close).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator(".aplayer-info")).toHaveCSS("height", "90px");
+  const rows = dialog.locator(".aplayer-list li");
+  await expect(rows.first()).toBeInViewport({ ratio: 1 });
+  await expect(rows.first()).toHaveCSS("height", "33px");
+  const longTitle = rows.nth(1).getByRole("button");
+  await expect(longTitle).toBeInViewport({ ratio: 1 });
+  expect(await longTitle.evaluate((button) => {
+    const artist = button.closest("li")!.querySelector(".aplayer-list-author")!;
+    return button.clientWidth > 0 && button.scrollWidth > button.clientWidth &&
+      button.getBoundingClientRect().right <= artist.getBoundingClientRect().left + 1;
+  })).toBe(true);
   const lyrics = dialog.locator(".aplayer-lrc");
   await expect(lyrics.locator(".aplayer-lrc-current")).toHaveText(currentLine);
   await expect(lyrics.locator("p").nth(1)).toHaveText("playing gypsy");

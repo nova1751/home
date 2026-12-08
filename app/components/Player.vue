@@ -266,7 +266,6 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
   width: 80%;
   color: inherit;
   background: transparent;
-  box-shadow: none;
   border-radius: 6px;
   font-family: "HarmonyOS_Regular", sans-serif !important;
   // The homepage presents playback messages through its own toast.
@@ -280,6 +279,7 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
     }
     .aplayer-info {
       margin-left: 0;
+      height: 90px;
       background-color: #ffffff40;
       border-color: transparent !important;
       .aplayer-music {
@@ -322,12 +322,18 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
     margin-top: 6px;
     height: min(v-bind(listHeight), max(0px, calc(100dvh - 180px)));
     background-color: transparent;
+    // The dialog animates the whole panel. The list needs its final height for scroll positioning.
+    transition: none;
     ol {
       max-height: 100% !important; // APlayer sets a fixed maximum inline.
       &::-webkit-scrollbar-track {
         background-color: transparent;
       }
       li {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        height: 33px;
         border-color: transparent;
         &.aplayer-list-light {
           background: #ffffff40;
@@ -339,7 +345,28 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
           border-radius: 6px !important;
         }
         .aplayer-list-index {
+          flex: none;
           font-variant-numeric: tabular-nums;
+        }
+        .aplayer-list-title {
+          min-width: 0;
+        }
+        .aplayer-list-select {
+          display: block;
+          max-width: 100%;
+          text-align: start;
+        }
+        .aplayer-list-author {
+          flex: none;
+          max-width: 45%;
+          margin-inline-start: auto;
+          padding-inline-start: 8px;
+        }
+        .aplayer-list-select,
+        .aplayer-list-author {
+          overflow: hidden;
+          white-space: nowrap;
+          text-overflow: ellipsis;
         }
         .aplayer-list-index,
         .aplayer-list-author {
