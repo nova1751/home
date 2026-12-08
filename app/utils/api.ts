@@ -97,10 +97,13 @@ export const getPlayerList = (
   return request;
 };
 
-let aplayerModulePromise: Promise<typeof import("@worstone/vue-aplayer")> | undefined;
+let aplayerModulePromise: Promise<typeof import("@nova1751/aplayer")> | undefined;
 export const loadAPlayerModule = () => {
   if (!aplayerModulePromise) {
-    aplayerModulePromise = import("@worstone/vue-aplayer").catch((error) => {
+    aplayerModulePromise = Promise.all([
+      import("@nova1751/aplayer"),
+      import("@nova1751/aplayer/style.css"),
+    ]).then(([module]) => module).catch((error) => {
       aplayerModulePromise = undefined;
       throw error;
     });

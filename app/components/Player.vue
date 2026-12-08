@@ -1,27 +1,9 @@
 <template>
-  <component
-    :is="APlayerComp"
-    v-if="APlayerComp && playList.length"
-    ref="player"
-    :audio="playList"
-    :autoplay="store.playerAutoplay"
-    :theme="theme"
-    :auto-switch="false"
-    :loop="store.playerLoop"
-    :order="store.playerOrder"
-    :volume="volume"
-    :show-lrc="true"
-    :list-folded="listFolded"
-    :list-max-height="listMaxHeight"
-    :notice-switch="false"
-    @play="onPlay"
-    @pause="onPause"
-    @error="loadMusicError"
-  />
+  <div ref="container"></div>
 </template>
 
 <script setup lang="ts">
-import { markRaw, type Component } from "vue";
+import type APlayer from "@nova1751/aplayer";
 import { bindLyricClock } from "~/utils/lyric-clock";
 import { IconMusicOne } from "~/utils/icons";
 import { IconPlayWrong } from "~/utils/icons-lazy";
@@ -30,21 +12,12 @@ import {
   HttpRequestError,
   loadAPlayerModule,
   musicServiceUnavailable,
-  type Song,
 } from "~/utils/api";
 
-// APlayer 体积较大，单独拆包按需加载，与歌单请求并行拉取
-const APlayerComp = shallowRef<Component | null>(null);
-
 const store = useMainStore();
+const container = ref<HTMLElement | null>(null);
+let player: APlayer | undefined;
 
-// 获取播放器 DOM
-const player = ref<any>(null);
-
-// 歌曲播放列表
-const playList = ref<Song[]>([]);
-
-// 配置项
 const props = defineProps({
   // 主题色
   theme: { type: String, default: "#efefef" },
@@ -75,12 +48,57 @@ let mounted = false;
 let loading = false;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-// Retry only once automatically; client errors are left for a manual retry.
+function connect(instance: APlayer) {
+  instance.on("play", () => {
+    store.setPlayerState(false);
+    const track = instance.currentTrack;
+    if (track) {
+      store.setPlayerData(track.name, track.artist);
+      showToast({ message: track.name + " - " + track.artist, grouping: true, icon: IconMusicOne });
+    }
+  });
+  instance.on("pause", () => store.setPlayerState(true));
+  instance.on("trackchange", ({ track }) => {
+    if (track) store.setPlayerData(track.name, track.artist);
+  });
+  instance.on("error", () => {
+    void loadMusicError(instance);
+  });
+
+  const lrc = instance.lrc;
+  if (lrc) {
+    const syncLine = () => {
+      const line = lrc.current[lrc.index]?.[1] ?? "";
+      store.setPlayerLrc(
+        line === "Loading" ? "歌词加载中" : line === "Not available" ? "歌词加载失败" : line,
+      );
+    };
+    // Remote lyrics can arrive while playback is paused, between clock events.
+    const observer = new MutationObserver(syncLine);
+    observer.observe(lrc.container, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    instance.on("destroy", () => observer.disconnect());
+    bindLyricClock(
+      instance,
+      () => lrc.current,
+      () => {
+        lrc.update();
+        syncLine();
+      },
+    );
+    syncLine();
+  }
+}
+
 const loadPlaylist = async (allowAutomaticRetry: boolean) => {
-  if (loading || !mounted) return;
+  if (loading || !mounted || player) return;
   loading = true;
   try {
-    const [list, mod] = await Promise.all([
+    const [list, { default: Player }] = await Promise.all([
       getPlayerList(
         props.songApi,
         props.songServer,
@@ -88,12 +106,33 @@ const loadPlaylist = async (allowAutomaticRetry: boolean) => {
         props.songId,
         props.songFallbackApi,
       ),
-      APlayerComp.value ? Promise.resolve(null) : loadAPlayerModule(),
+      loadAPlayerModule(),
     ]);
-    if (!mounted) return;
-    if (mod) APlayerComp.value = markRaw((mod.default ?? mod) as Component);
-    playList.value = list;
+    if (!mounted || !container.value) return;
+    const instance = new Player({
+      container: container.value,
+      audio: list,
+      gapless: props.songType === "album",
+      preload: "none",
+      theme: props.theme,
+      volume: props.volume,
+      loop: store.playerLoop,
+      order: store.playerOrder,
+      listFolded: props.listFolded,
+      listMaxHeight: listHeight.value,
+      lrcType: 3,
+    });
+    player = instance;
+    // The homepage stores volume, including mute, with the rest of its settings.
+    instance.volume(props.volume, true);
+    connect(instance);
+    store.musicIsOk = true;
     store.musicLoadFailed = false;
+    if (store.musicListShow) instance.list.show();
+    if (store.pendingPlayToggle || store.playerAutoplay) {
+      store.pendingPlayToggle = false;
+      instance.play();
+    }
   } catch (err) {
     if (!mounted) return;
     store.musicIsOk = false;
@@ -140,94 +179,54 @@ onMounted(() => {
 onBeforeUnmount(() => {
   mounted = false;
   clearTimeout(retryTimer);
+  player?.destroy();
+  player = undefined;
+  store.setPlayerState(true);
   store.musicIsOk = false;
   store.musicRetrying = false;
 });
 
-// 播放
-const onPlay = () => {
-  // 播放状态
-  store.setPlayerState(player.value.audioRef.paused);
-  // 储存播放器信息
-  const song = playList.value[player.value.aplayer.index];
-  if (!song) return;
-  store.setPlayerData(song.name, song.artist);
-  showToast({
-    message: song.name + " - " + song.artist,
-    grouping: true,
-    icon: IconMusicOne,
-  });
-};
-
-// 暂停
-const onPause = () => {
-  store.setPlayerState(player.value.audioRef.paused);
-};
-
-// 底栏直接订阅播放器的当前行，异步歌词加载和切歌也走同一条更新路径。
 watch(
-  () => {
-    const state = player.value?.aplayer;
-    return state?.lyrics[state.index]?.[state.lyricIndex]?.[1] ?? "";
+  () => [store.playerOrder, store.playerLoop] as const,
+  ([order, loop]) => {
+    if (!player) return;
+    player.options.order = order;
+    player.options.loop = loop;
+    player.albumAudio?.refreshNext();
   },
-  (line) => {
-    const text = line === "Loading" ? "歌词加载中" : line === "Not available" ? "歌词加载失败" : line;
-    store.setPlayerLrc(text);
-  },
-  { immediate: true },
 );
 
-watch(player, (instance, _, onCleanup) => {
-  if (!instance) return;
-  store.musicIsOk = true;
-  if (store.musicListShow) instance.showList();
-  if (store.pendingPlayToggle) {
-    store.pendingPlayToggle = false;
-    instance.toggle();
-  }
-  onCleanup(bindLyricClock(
-    instance.audioRef,
-    () => instance.aplayer.lyrics[instance.aplayer.index] ?? [],
-    () => instance.timeupdate(),
-  ));
-}, { flush: "post" });
-
-// 切换播放暂停事件；实例尚未就绪时返回 false，由调用方保留待播放状态
-const playToggle = () => {
-  if (!player.value) return false;
-  player.value.toggle();
+function playToggle() {
+  if (!player) return false;
+  player.toggle();
   return true;
-};
+}
 
-// 切换音量事件
-const changeVolume = (value: number) => {
-  player.value?.setVolume(value, false);
-};
+function changeVolume(value: number) {
+  player?.volume(value, true);
+}
 
-// 切换上下曲
-const changeSong = (type: number) => {
-  if (!player.value) return;
-  if (type === 0) player.value.skipBack();
-  else player.value.skipForward();
-  nextTick(() => {
-    player.value.play();
-  });
-};
+function changeSong(type: number) {
+  if (!player) return;
+  if (type === 0) player.skipBack();
+  else player.skipForward();
+  if (player.paused) player.play();
+}
 
-// 展开列表并定位到当前曲目
-const showList = () => {
-  player.value?.showList();
-};
+function showList() {
+  player?.list.show();
+}
 
-// 加载音频错误
 let recoveryAttempted = false;
-const loadMusicError = async () => {
-  const current = playList.value[player.value?.aplayer.index ?? 0];
-  if (!recoveryAttempted && props.songFallbackApi && current) {
-    const resume = !player.value?.audioRef.paused;
+async function loadMusicError(instance: APlayer) {
+  const track = instance.currentTrack;
+  if (!track) return;
+  const stillCurrent = () => player === instance && instance.currentTrack === track;
+  if (!recoveryAttempted && props.songFallbackApi) {
     recoveryAttempted = true;
+    const resume = store.playerState;
     try {
-      if (await musicServiceUnavailable(current.url, props.songApi)) {
+      if (await musicServiceUnavailable(track.url, props.songApi)) {
         const alternate = await getPlayerList(
           props.songFallbackApi,
           props.songServer,
@@ -236,40 +235,34 @@ const loadMusicError = async () => {
           "",
           false,
         );
-        clearTimeout(player.value?.skipForwardTimeout);
-        player.value?.clearList();
-        playList.value = alternate;
-        await nextTick();
-        player.value?.switchList(0);
-        if (resume) player.value?.play();
+        if (!stillCurrent()) {
+          recoveryAttempted = false;
+          return;
+        }
+        instance.list.clear();
+        instance.list.add(alternate);
+        if (resume) instance.play();
         showToast({ message: "音乐服务暂不可用，已切换原来的接口", grouping: true });
         return;
       }
       recoveryAttempted = false;
     } catch {
-      // A failed fallback is attempted only once, avoiding an endless error loop.
+      // Attempt a failed fallback only once for this track.
     }
   }
-  const notice =
-    playList.value.length > 1 ? "播放歌曲出现错误，播放器将在 2s 后进行下一首" : "播放歌曲出现错误";
-  showToast({
-    message: notice,
-    grouping: true,
-    duration: 2000,
-    icon: IconPlayWrong,
-  });
-  console.error(
-    "播放歌曲: " + player.value?.aplayer.audio[player.value.aplayer.index]?.name + " 出现错误",
-  );
-};
+  if (!stillCurrent()) return;
+  showToast({ message: "播放歌曲出现错误", grouping: true, duration: 2000, icon: IconPlayWrong });
+}
 
-// 暴露子组件方法
 defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
 </script>
 
 <style lang="scss" scoped>
 .aplayer {
   width: 80%;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
   border-radius: 6px;
   font-family: "HarmonyOS_Regular", sans-serif !important;
   :deep(.aplayer-body) {
@@ -339,7 +332,9 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
           background: #ffffff26 !important;
           border-radius: 6px !important;
         }
-        .aplayer-list-index { font-variant-numeric: tabular-nums; }
+        .aplayer-list-index {
+          font-variant-numeric: tabular-nums;
+        }
         .aplayer-list-index,
         .aplayer-list-author {
           color: #efefef;

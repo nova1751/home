@@ -296,6 +296,39 @@ test("cold-start first Spacebar press loads and starts playback immediately", as
   expect(hydrationWarnings).toEqual([]);
 });
 
+test("album preloads the next track and updates the homepage title and lyrics at the boundary", async ({ page, baseURL }) => {
+  const tracks = ["Overture", "Finale"].map((name, index) => ({
+    name, artist: "Quartet", cover: "",
+    url: new URL(`/fixture/${index}.wav`, baseURL).href,
+    lrc: new URL(`/fixture/${index}.lrc`, baseURL).href,
+  }));
+  await mockSiteApis(page, { playlistBody: tracks });
+  await page.route((url) => url.href === new URL("/", baseURL).href, async (route) => {
+    const response = await route.fetch();
+    // Set the Nuxt public runtime option before the lazy player mounts.
+    const html = (await response.text()).replace("</body>", '<script>window.__NUXT__.config.public.songType = "album"</script></body>');
+    await route.fulfill({ response, body: html });
+  });
+  const frames = 44100 * 2;
+  const wav = Buffer.alloc(44 + frames * 2);
+  SILENT_WAV.copy(wav, 0, 0, 44);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.writeUInt32LE(wav.length - 44, 40);
+  await page.route("**/fixture/*.wav", (route) => route.fulfill({ contentType: "audio/wav", body: wav }));
+  await page.route("**/fixture/*.lrc", (route) => route.fulfill({
+    contentType: "text/plain", body: "[00:00.00]" + (route.request().url().includes("0.lrc") ? "Opening line" : "Final line"),
+  }));
+  await page.goto("/", { waitUntil: "networkidle" });
+  const nextBuffer = page.waitForRequest(request => request.url() === tracks[1]!.url && request.resourceType() === "fetch");
+  await page.keyboard.press("Space");
+  await nextBuffer;
+  await expect(page.locator("#footer .lrc-text")).toHaveText("Opening line");
+  await expect(page.locator("#footer .lrc-text")).toHaveText("Final line");
+  await expect(page.locator("#music-controls .name")).toContainText("Finale");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
+});
+
 test("musicClick modal shows error, fallback link, and recovers on retry after 404", async ({
   page,
 }) => {
