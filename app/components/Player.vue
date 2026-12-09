@@ -273,11 +273,14 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
     display: none;
   }
   :deep(.aplayer-body) {
+    // This skin renders lyrics and titles here and supplies transport controls outside the panel.
+    display: block;
     background-color: transparent;
     .aplayer-pic {
       display: none;
     }
     .aplayer-info {
+      display: block;
       margin-left: 0;
       height: 90px;
       background-color: #ffffff40;
