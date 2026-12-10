@@ -502,16 +502,43 @@ test("default wallpaper matches the viewport without downloading both sizes", as
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => new URL(img.currentSrc).pathname)).toBe(full);
 });
 
-test("all five social icons survive an offline reload after the first visit", async ({ page, context }) => {
+test("all five social icons decode cleanly, manifest loads, and sw.js retires legacy caches", async ({
+  page,
+}) => {
   await mockSiteApis(page);
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "networkidle" });
   const icons = page.locator(".social img");
-  const decoded = () => icons.evaluateAll((items) => items.filter((img) => (img as HTMLImageElement).naturalWidth > 0).length);
+  const decoded = () =>
+    icons.evaluateAll((items) => items.filter((img) => (img as HTMLImageElement).naturalWidth > 0).length);
   await expect.poll(decoded).toBe(5);
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await context.setOffline(true);
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await expect.poll(decoded).toBe(5);
+
+  // Fresh visits must not register a Service Worker
+  const registrations = await page.evaluate(async () =>
+    (await navigator.serviceWorker.getRegistrations()).length,
+  );
+  expect(registrations).toBe(0);
+
+  // Manifest remains linked and valid
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+  const manifestRes = await page.request.get("/manifest.webmanifest");
+  expect(manifestRes.ok()).toBe(true);
+  const manifest = await manifestRes.json();
+  expect(manifest.start_url).toBe("/");
+
+  // Installing the retirement /sw.js must clear legacy caches and unregister itself
+  await page.evaluate(async () => {
+    const cache = await caches.open("workbox-precache-legacy");
+    await cache.put("/legacy", new Response("stale"));
+    await navigator.serviceWorker.register("/sw.js");
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(async () => ({
+        caches: (await caches.keys()).length,
+        regs: (await navigator.serviceWorker.getRegistrations()).length,
+      })),
+    )
+    .toEqual({ caches: 0, regs: 0 });
 });
 
 test("hovering hitokoto warms up music and caches the playlist for 15 minutes", async ({ page }) => {

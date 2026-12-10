@@ -4,9 +4,6 @@ const FONT_CSS = "https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css"
 
 // 仅客户端运行的全局交互
 export default defineNuxtPlugin((nuxtApp) => {
-  // 首次访问时 Service Worker 接管页面也会触发 controllerchange，此时并非站点更新
-  const hadController = !!navigator.serviceWorker?.controller;
-
   nuxtApp.hook("app:mounted", () => {
     const store = useMainStore();
     const config = useRuntimeConfig().public;
@@ -59,10 +56,19 @@ export default defineNuxtPlugin((nuxtApp) => {
       });
     });
 
-    // PWA 更新提醒
-    navigator.serviceWorker?.addEventListener("controllerchange", () => {
-      if (hadController) showToast("站点已更新，刷新后生效");
-    });
+    // 清理早期 PWA 版本遗留的 Service Worker 与缓存，避免拦截站点与接口更新
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) => Promise.all(registrations.map((reg) => reg.unregister())))
+        .catch(() => {});
+    }
+    if ("caches" in window) {
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+        .catch(() => {});
+    }
 
     // 控制台输出
     const styleTitle1 = "font-size: 20px;font-weight: 600;color: rgb(73, 177, 245);";

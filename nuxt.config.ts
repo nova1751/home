@@ -1,5 +1,5 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PORTRAIT_DIR, PORTRAIT_MEDIA } from "./app/utils/wallpaper";
@@ -27,7 +27,7 @@ export default defineNuxtConfig({
     inlineStyles: false,
   },
 
-  modules: ["@nuxt/eslint", "@vite-pwa/nuxt"],
+  modules: ["@nuxt/eslint"],
 
   css: ["~/assets/style/style.scss"],
 
@@ -75,6 +75,7 @@ export default defineNuxtConfig({
       link: [
         { rel: "icon", type: "image/png", sizes: "32x32", href: env.VITE_SITE_LOGO },
         { rel: "apple-touch-icon", sizes: "180x180", href: env.VITE_SITE_APPLE_LOGO },
+        { rel: "manifest", href: "/manifest.webmanifest" },
         { rel: "preconnect", href: "https://s1.hdslb.com", crossorigin: "" },
         {
           rel: "preload",
@@ -118,102 +119,12 @@ export default defineNuxtConfig({
         file.prefetch = false;
       }
     },
-    "pwa:beforeBuildServiceWorker": (options) => {
-      // Keep Nuxt's manifest transforms and then select the prerendered shell's resources.
-      const transforms = (options.workbox.manifestTransforms ??= []);
-      transforms.push(async (entries) => {
-        const html = await readFile(join(options.outDir, "index.html"), "utf8");
-        const required = new Set(["/", "/index.html"]);
-        for (const [tag] of html.matchAll(/<(?:link|script|img)\b[^>]*>/g)) {
-          if (tag.startsWith("<link") && !/\brel="(?:stylesheet|modulepreload|preload)"/.test(tag))
-            continue;
-          const resource = tag.match(/\s(?:src|href)="(\/[^/"][^"]*)"/)?.[1];
-          const pathname = resource?.split("?", 1)[0];
-          if (pathname) required.add(pathname);
-        }
-        return {
-          manifest: entries.filter(({ url }) => required.has(`/${url.replace(/^\//, "")}`)),
-          warnings: [],
-        };
-      });
-    },
   },
 
   nitro: {
     prerender: {
       routes: ["/"],
       crawlLinks: false,
-    },
-  },
-
-  pwa: {
-    registerType: "autoUpdate",
-    manifest: {
-      name: siteName,
-      short_name: siteName,
-      description: env.VITE_SITE_DES,
-      display: "standalone",
-      start_url: "/",
-      theme_color: "#424242",
-      background_color: "#424242",
-      icons: [
-        ...[48, 72, 96, 128, 144, 192, 512].map((size) => ({
-          src: `/images/icon/${size}.png`,
-          sizes: `${size}x${size}`,
-          type: "image/png",
-        })),
-        {
-          src: "/images/icon/maskable-512.png",
-          sizes: "512x512",
-          type: "image/png",
-          purpose: "maskable",
-        },
-      ],
-    },
-    workbox: {
-      navigateFallback: "/",
-      skipWaiting: true,
-      clientsClaim: true,
-      cleanupOutdatedCaches: true,
-      // Allow the revisioned Nuxt payload query to match the precached file.
-      ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^_b$/],
-      globPatterns: ["**/*.{js,css,html,woff2,webp,svg,png}"],
-      // 壁纸较大，按需加载后再由运行时缓存
-      globIgnores: ["**/images/background*", "**/images/portrait/**", "**/200.html", "**/404.html"],
-      runtimeCaching: [
-        {
-          urlPattern: ({ sameOrigin, url, request }) =>
-            sameOrigin &&
-            url.pathname.startsWith("/_nuxt/") &&
-            ["script", "style"].includes(request.destination),
-          handler: "CacheFirst",
-          options: {
-            cacheName: "nuxt-assets",
-            expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 30 },
-          },
-        },
-        {
-          // 仅缓存同源图片，跨域壁纸接口（随机图）不缓存
-          urlPattern: ({ sameOrigin, request }) => sameOrigin && request.destination === "image",
-          handler: "CacheFirst",
-          options: {
-            cacheName: "image-cache",
-            expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 },
-          },
-        },
-        {
-          // 外部字体样式
-          urlPattern: /^https:\/\/s1\.hdslb\.com\/.*/,
-          handler: "StaleWhileRevalidate",
-          options: {
-            cacheName: "font-cache",
-            expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 60 },
-          },
-        },
-      ],
-    },
-    client: {
-      installPrompt: false,
     },
   },
 });
