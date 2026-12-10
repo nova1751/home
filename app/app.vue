@@ -2,13 +2,14 @@
   <!-- 壁纸 -->
   <Background @load-complete="loadComplete" />
   <!-- 主界面（预渲染为静态 HTML，打开即显示） -->
-  <main id="main" ref="main" @keydown.esc="closeMobileMenu">
+  <main id="main" ref="main" :class="{ showcase: store.backgroundShow }" @keydown.esc="closeMobileMenu">
     <!-- Place the disclosure before its panel so Tab reaches the revealed links. -->
     <button
-      v-show="!store.backgroundShow"
       ref="mobileMenu"
       class="menu"
       type="button"
+      :inert="store.backgroundShow"
+      :aria-hidden="store.backgroundShow || undefined"
       aria-controls="site-panel"
       :aria-expanded="store.mobileOpenState"
       :aria-label="store.mobileOpenState ? '关闭站点菜单' : '打开站点菜单'"
@@ -16,7 +17,7 @@
     >
       <Icon :icon="store.mobileOpenState ? IconCloseSmall : IconHamburgerButton" :size="24" aria-hidden="true" />
     </button>
-    <div v-show="!store.backgroundShow" ref="content" class="container">
+    <div ref="content" class="container" :inert="store.backgroundShow" :aria-hidden="store.backgroundShow || undefined">
       <section class="all">
         <Transition name="panel">
           <div v-show="!showBox || !compact" :class="['intro', 'left', { hidden: store.mobileOpenState }]">
@@ -50,9 +51,7 @@
       </section>
     </div>
     <!-- 页脚 -->
-    <Transition name="fade" mode="out-in">
-      <Footer v-show="!store.backgroundShow" />
-    </Transition>
+    <Footer :inert="store.backgroundShow" :aria-hidden="store.backgroundShow || undefined" />
     <dialog
       ref="settingsDialog"
       class="settings-dialog"
@@ -178,6 +177,22 @@ onBeforeUnmount(() => {
   left: 0;
   width: 100%;
   height: 100%;
+  z-index: 1;
+  .container,
+  .menu,
+  :deep(#footer) {
+    transition: opacity 0.32s var(--ease-out), scale 0.32s var(--ease-out);
+  }
+  &.showcase {
+    pointer-events: none;
+    .container,
+    .menu,
+    :deep(#footer) {
+      opacity: 0;
+      scale: 0.985;
+      pointer-events: none;
+    }
+  }
   .container {
     width: 100%;
     height: 100vh;

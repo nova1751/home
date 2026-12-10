@@ -1,19 +1,47 @@
 <template>
-  <div :class="['cover', { show: store.backgroundShow, revealed: bgRevealed }]">
+  <div
+    :class="['cover', { show: store.backgroundShow, revealed: bgRevealed }]"
+    @click="onCoverClick"
+  >
     <picture v-if="bgUrl" :key="bgUrl">
       <source v-if="bgUrl === defaultBg" :media="PORTRAIT_MEDIA" :srcset="portraitWallpaper(bgUrl)" />
       <img :src="bgUrl" class="bg" alt="cover" fetchpriority="high" @animationend="imgAnimationEnd" />
     </picture>
     <div :class="['gray', { hidden: store.backgroundShow || !wallpaperMaskActive }]" />
-    <Transition name="fade" mode="out-in">
-      <a
-        v-if="store.backgroundShow && bgUrl && store.coverType !== '3'"
-        class="down"
-        :href="bgUrl ?? undefined"
-        target="_blank"
+    <Transition name="showcase-bar">
+      <div
+        v-if="store.backgroundShow && barVisible"
+        class="showcase-bar"
+        role="toolbar"
+        aria-label="壁纸预览操作"
+        @click.stop
+        @mouseenter="onBarHold(true)"
+        @mouseleave="onBarHold(false)"
+        @focusin="onBarHold(true)"
+        @focusout="onBarFocusOut"
       >
-        下载壁纸
-      </a>
+        <button
+          type="button"
+          class="bar-btn"
+          :disabled="store.wallpaperStatus === 'loading'"
+          @click="onShowcaseRefresh"
+        >
+          {{ store.wallpaperStatus === "loading" ? "换图中…" : "换一张" }}
+        </button>
+        <a
+          v-if="bgUrl"
+          class="bar-btn down"
+          :href="bgUrl"
+          :download="bgDownloadName"
+          :target="bgDownloadName ? undefined : '_blank'"
+          :rel="bgDownloadName ? undefined : 'noopener'"
+        >
+          下载壁纸
+        </a>
+        <button type="button" class="bar-btn" @click="store.exitWallpaperPreview()">
+          {{ store.backgroundReturnDialog === "settings" ? "返回设置" : "退出预览" }}
+        </button>
+      </div>
     </Transition>
   </div>
 </template>
@@ -24,10 +52,74 @@ import { IconError } from "~/utils/icons";
 
 const store = useMainStore();
 const bgUrl = ref<string | null>(null);
+const bgDownloadName = ref<string | undefined>(undefined);
 const bgRevealed = ref(false); // 淡入已完成
 const mounted = ref(false);
 const wallpaperMaskActive = computed(() => (mounted.value ? store.wallpaperMask : true));
 const emit = defineEmits(["loadComplete"]);
+const onCoverClick = () => {
+  if (store.backgroundShow) store.exitWallpaperPreview();
+};
+
+// 壁纸预览底部操作栏：进入时展示 2.2s 引导，静止自动淡出，移动指针或悬停即浮现
+const SHOWCASE_HUD_TIMEOUT = 2200;
+const barVisible = ref(false);
+let barPinned = false;
+let hideBarTimer: ReturnType<typeof setTimeout> | undefined;
+
+const scheduleBarHide = () => {
+  clearTimeout(hideBarTimer);
+  if (!store.backgroundShow || barPinned) return;
+  hideBarTimer = setTimeout(() => {
+    barVisible.value = false;
+  }, SHOWCASE_HUD_TIMEOUT);
+};
+
+const revealBar = () => {
+  if (!store.backgroundShow) return;
+  barVisible.value = true;
+  scheduleBarHide();
+};
+
+const onBarHold = (hold: boolean) => {
+  barPinned = hold;
+  if (hold) clearTimeout(hideBarTimer);
+  else scheduleBarHide();
+};
+
+const onBarFocusOut = (event: FocusEvent) => {
+  const next = event.relatedTarget;
+  if (!(next instanceof Node) || !(event.currentTarget as HTMLElement).contains(next)) {
+    onBarHold(false);
+  }
+};
+
+const onShowcaseRefresh = () => {
+  store.wallpaperRefresh++;
+  revealBar();
+};
+
+const onShowcasePointerMove = (event: PointerEvent) => {
+  if (event.pointerType === "touch") return;
+  revealBar();
+};
+
+watch(
+  () => store.backgroundShow,
+  (active) => {
+    clearTimeout(hideBarTimer);
+    if (!import.meta.client) return;
+    if (active) {
+      barPinned = false;
+      revealBar();
+      window.addEventListener("pointermove", onShowcasePointerMove, { passive: true });
+    } else {
+      barVisible.value = false;
+      barPinned = false;
+      window.removeEventListener("pointermove", onShowcasePointerMove);
+    }
+  },
+);
 
 // 默认壁纸数量（在 nuxt.config.ts 中配置）
 const BG_COUNT = useRuntimeConfig().public.bgCount;
@@ -46,10 +138,18 @@ const releaseBg = (url: string | null) => {
   if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
 };
 
-const selectBg = async (type: string, signal: AbortSignal) => {
+const MIME_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "image/gif": "gif",
+};
+
+const selectBg = async (type: string, signal: AbortSignal): Promise<{ url: string; downloadName?: string }> => {
   if (type === "1") {
     const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
-    return `https://bing.biturl.top/?resolution=1920&format=image&index=${bingIndex}&mkt=zh-CN&day=${day}`;
+    return { url: `https://bing.biturl.top/?resolution=1920&format=image&index=${bingIndex}&mkt=zh-CN&day=${day}` };
   }
   if (type === "2") {
     const response = await fetch(
@@ -60,7 +160,7 @@ const selectBg = async (type: string, signal: AbortSignal) => {
     const { data } = await response.json();
     if (typeof data !== "string" || new URL(data).protocol !== "https:")
       throw new Error("Invalid scenery URL");
-    return data;
+    return { url: data };
   }
   if (type === "3") {
     const size = window.matchMedia("(orientation: portrait)").matches ? "mb" : "pc";
@@ -69,9 +169,11 @@ const selectBg = async (type: string, signal: AbortSignal) => {
       { signal, credentials: "omit", cache: "no-store" },
     );
     if (!response.ok) throw new Error("Anime API unavailable");
-    return URL.createObjectURL(await response.blob());
+    const blob = await response.blob();
+    const ext = MIME_EXT[blob.type.toLowerCase()] ?? "jpg";
+    return { url: URL.createObjectURL(blob), downloadName: `wallpaper-anime.${ext}` };
   }
-  return defaultBg;
+  return { url: defaultBg, downloadName: defaultBg.split("/").pop() || "wallpaper.webp" };
 };
 
 const decodeBg = async (url: string, signal: AbortSignal) => {
@@ -97,8 +199,9 @@ const changeBg = async (type: string) => {
   store.wallpaperStatus = "loading";
   const timeout = setTimeout(() => controller.abort(), 30000);
   let url = "";
+  let downloadName: string | undefined;
   try {
-    url = await selectBg(type, controller.signal);
+    ({ url, downloadName } = await selectBg(type, controller.signal));
     const displayUrl = url === defaultBg && matchMedia(PORTRAIT_MEDIA).matches ? portraitWallpaper(url) : url;
     await decodeBg(displayUrl, controller.signal);
     if (id !== requestId) {
@@ -107,6 +210,7 @@ const changeBg = async (type: string) => {
     }
     const previous = bgUrl.value;
     bgUrl.value = url;
+    bgDownloadName.value = downloadName;
     store.wallpaperStatus = "ready";
     nextTick(() => releaseBg(previous));
     store.setImgLoadStatus(true);
@@ -115,6 +219,7 @@ const changeBg = async (type: string) => {
     if (id !== requestId) return;
     if (!bgUrl.value && url !== defaultBg) {
       bgUrl.value = defaultBg;
+      bgDownloadName.value = defaultBg.split("/").pop() || "wallpaper.webp";
     }
     store.setImgLoadStatus(true);
     store.wallpaperStatus = "error";
@@ -162,6 +267,13 @@ watch(
   },
 );
 
+watch(
+  () => store.backgroundShow && !barVisible.value,
+  (idle) => {
+    if (import.meta.client) document.documentElement.classList.toggle("wallpaper-idle", idle);
+  },
+);
+
 onMounted(() => {
   mounted.value = true;
   // 优先使用 <head> 内联脚本已开始预加载的壁纸
@@ -182,6 +294,9 @@ onBeforeUnmount(() => {
   wallpaperRequest?.abort();
   releaseBg(bgUrl.value);
   clearTimeout(loadTimer);
+  clearTimeout(hideBarTimer);
+  window.removeEventListener("pointermove", onShowcasePointerMove);
+  document.documentElement.classList.remove("wallpaper-idle");
 });
 </script>
 
@@ -192,11 +307,11 @@ onBeforeUnmount(() => {
   left: 0;
   width: 100%;
   height: 100%;
-  z-index: -1;
+  z-index: 0;
   overflow: hidden;
 
   &.show {
-    z-index: 1;
+    cursor: zoom-out;
   }
 
   .bg {
@@ -243,34 +358,52 @@ onBeforeUnmount(() => {
       opacity: 0;
     }
   }
-  .down {
-    font-size: 15px;
-    color: white;
+  .showcase-bar {
     position: absolute;
-    bottom: 30px;
-    left: 0;
-    right: 0;
-    margin: 0 auto;
-    padding: 0 20px;
-    border-radius: 8px;
-    background-color: #00000030;
-    backdrop-filter: blur(10px);
-    width: fit-content;
-    height: 40px;
-    display: flex;
-    justify-content: center;
+    left: 50%;
+    bottom: max(28px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: inline-flex;
     align-items: center;
-    transition:
-      transform 0.25s var(--ease-out),
-      background-color 0.2s var(--ease-out);
-    &:hover {
-      transform: scale(1.04);
-      background-color: #00000060;
-    }
-    &:active {
-      transform: scale(0.98);
+    gap: 8px;
+    padding: 6px;
+    border-radius: 999px;
+    background-color: #00000040;
+    backdrop-filter: blur(12px);
+    cursor: default;
+    .bar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 34px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 14%);
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+      &:hover:not(:disabled) { background: rgb(255 255 255 / 26%); }
+      &:active:not(:disabled) { transform: scale(0.96); }
+      &:disabled { cursor: wait; opacity: 0.7; }
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     }
   }
+}
+
+.showcase-bar-enter-active {
+  transition: opacity 0.28s var(--ease-out), transform 0.28s var(--ease-out);
+}
+.showcase-bar-leave-active {
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+}
+.showcase-bar-enter-from,
+.showcase-bar-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 14px);
 }
 
 @keyframes wallpaper-in {

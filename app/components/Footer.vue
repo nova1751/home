@@ -14,12 +14,12 @@
         <!-- 以下信息请不要修改哦 -->
         <span class="hidden">
           &amp;&nbsp;Made&nbsp;by
-          <a :href="config.github" target="_blank">
+          <a :href="config.github" target="_blank" rel="noopener">
             {{ config.author }}
           </a>
         </span>
         <!-- 站点备案 -->
-        <a v-if="siteIcp" href="https://beian.miit.gov.cn" target="_blank">
+        <a v-if="siteIcp" href="https://beian.miit.gov.cn" target="_blank" rel="noopener">
           &amp;
           {{ siteIcp }}
         </a>
@@ -46,7 +46,7 @@ import { IconMusicOne } from "~/utils/icons";
 
 const store = useMainStore();
 const { config, siteLink } = useSite();
-const fullYear = new Date().getFullYear();
+const fullYear = ref(new Date().getFullYear());
 
 // 加载配置数据
 const siteStartDate = config.siteStart;
@@ -54,14 +54,17 @@ const siteIcp = config.siteIcp;
 const siteAnthor = config.siteAuthor;
 const siteUrl = siteLink;
 
-// 默认开启毛玻璃预渲染，挂载后再同步用户本地偏好，既零闪烁又无 hydration 警告
+// 默认开启毛玻璃预渲染，挂载后再同步用户本地偏好与客户端年份，既零闪烁又无跨年 hydration 警告
 const mounted = ref(false);
 const footerBlurActive = computed(() => (mounted.value ? store.footerBlur : true));
 const openPlaylist = () => {
   store.musicLoaded = true;
   store.musicListShow = true;
 };
-onMounted(() => (mounted.value = true));
+onMounted(() => {
+  mounted.value = true;
+  fullYear.value = new Date().getFullYear();
+});
 </script>
 
 <style lang="scss" scoped>

@@ -48,34 +48,30 @@ export default defineNuxtPlugin((nuxtApp) => {
     document.addEventListener("pointerup", releaseTouchPress);
     document.addEventListener("pointercancel", releaseTouchPress);
 
-    // 鼠标中键切换壁纸展示
+    // 鼠标中键切换壁纸展示（即使弹窗处于打开状态，也会暂存并收起弹窗，退出时自动恢复）
     window.addEventListener("mousedown", (event) => {
       if (event.button !== 1) return;
       if (
         event.target instanceof Element &&
-        event.target.closest("a, button, input, select, textarea")
+        event.target.closest("a, button, input, select, textarea, label, summary")
       )
         return;
       event.preventDefault();
-      store.backgroundShow = !store.backgroundShow;
+      store.toggleWallpaperPreview();
       showToast({
-        message: store.backgroundShow ? "已开启壁纸展示，按 Esc 或中键退出" : "已退出壁纸展示状态",
+        message: store.backgroundShow ? "已开启壁纸预览，点击空白处或按 Esc 退出" : "已退出壁纸预览",
         grouping: true,
       });
     });
 
-    // Esc 退出纯壁纸展示模式（捕获阶段优先处理，避免被隐藏面板上的 @keydown.esc.stop 拦截）
+    // Esc 退出纯壁纸展示模式（捕获阶段优先处理并阻止默认行为，避免触发刚恢复弹窗的 CloseWatcher 立即关闭）
     window.addEventListener(
       "keydown",
       (event) => {
-        if (event.key !== "Escape" || !store.backgroundShow || store.setOpenState || store.musicListShow)
-          return;
+        if (event.key !== "Escape" || !store.backgroundShow) return;
+        event.preventDefault();
         event.stopPropagation();
-        store.backgroundShow = false;
-        showToast({
-          message: "已退出壁纸展示状态",
-          grouping: true,
-        });
+        store.exitWallpaperPreview();
       },
       { capture: true },
     );

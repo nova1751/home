@@ -27,7 +27,7 @@
     <Transition name="fade" mode="out-in">
       <div :key="hitokotoData.text" class="content" @click="updateHitokoto">
         <span class="text">{{ hitokotoData.text }}</span>
-        <span class="from">-「&nbsp;{{ hitokotoData.from }}&nbsp;」</span>
+        <span v-if="hitokotoData.from" class="from">-「&nbsp;{{ hitokotoData.from }}&nbsp;」</span>
       </div>
     </Transition>
   </div>
@@ -68,9 +68,9 @@ const getHitokotoData = async (manual = false) => {
   try {
     const result = await getHitokoto();
     hitokotoData.text = result.hitokoto;
-    hitokotoData.from = result.from;
+    hitokotoData.from = result.from || result.from_who || "";
     try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({ text: result.hitokoto, from: result.from }));
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ text: hitokotoData.text, from: hitokotoData.from }));
     } catch {
       // 存储不可用时只是下次没有缓存
     }
@@ -112,6 +112,14 @@ onBeforeUnmount(() => updateHitokoto.cancel());
     padding-top: 38px;
     .open-music {
       min-height: 34px;
+    }
+  }
+  @media (hover: none) {
+    padding-top: 38px;
+    .open-music {
+      min-height: 34px;
+      opacity: 1;
+      pointer-events: auto;
     }
   }
   .open-music {
@@ -156,7 +164,8 @@ onBeforeUnmount(() => updateHitokoto.cancel());
     justify-content: space-evenly;
     .text {
       font-size: 1.1rem;
-      word-break: break-all;
+      line-height: 1.5;
+      overflow-wrap: break-word;
       text-overflow: ellipsis;
       overflow: hidden;
       display: -webkit-box;
@@ -164,10 +173,14 @@ onBeforeUnmount(() => updateHitokoto.cancel());
       -webkit-box-orient: vertical;
     }
     .from {
-      margin-top: 10px;
-      font-weight: bold;
+      margin-top: 8px;
       align-self: flex-end;
-      font-size: 1.1rem;
+      max-width: 100%;
+      font-size: 1rem;
+      font-weight: 400;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
   }
 }

@@ -176,6 +176,15 @@ p {
   }
 }
 
+// 壁纸预览静止时同步隐藏原生指针与自定义光圈，移动鼠标即恢复
+html.wallpaper-idle,
+html.wallpaper-idle * {
+  cursor: none !important;
+}
+html.wallpaper-idle #cursor {
+  opacity: 0 !important;
+}
+
 // 滚动条样式
 ::-webkit-scrollbar,
 scrollbar {

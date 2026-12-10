@@ -176,7 +176,8 @@ test("time capsule, settings dialog, summary Spacebar guard, and localStorage pe
   await page.locator(".setting summary", { hasText: "个性壁纸" }).click();
   const bgImg = page.locator(".cover .bg");
   const initialBg = await bgImg.getAttribute("src");
-  await page.locator(".setting button.refresh").click();
+  const refreshWallpaper = page.locator(".setting button", { hasText: "换一张壁纸" });
+  await refreshWallpaper.click();
   await expect.poll(() => bgImg.getAttribute("src")).not.toBe(initialBg);
 
   const bingRequests: string[] = [];
@@ -191,16 +192,36 @@ test("time capsule, settings dialog, summary Spacebar guard, and localStorage pe
   await page.locator(".setting label.radio", { hasText: "每日一图" }).click();
   await expect.poll(() => bingRequests.length).toBe(1);
   expect(bingRequests[0]).toContain("index=0");
-  await page.locator(".setting button.refresh").click();
+  await refreshWallpaper.click();
   await expect.poll(() => bingRequests.length).toBe(2);
   expect(bingRequests[1]).toContain("index=1");
 
-  // Close settings, enter wallpaper showcase with middle-click, and exit with Escape
+  // Previewing from settings hides the blocking dialog, supports cycling, and restores settings on return
+  await page.locator(".setting button", { hasText: "预览壁纸" }).click();
+  await expect(page.locator("dialog.settings-dialog")).toBeHidden();
+  await expect(page.locator(".cover.show")).toBeVisible();
+  await expect(page.locator(".showcase-bar")).toBeVisible();
+  await page.locator(".showcase-bar button", { hasText: "换一张" }).click();
+  await expect.poll(() => bingRequests.length).toBe(3);
+  expect(bingRequests[2]).toContain("index=2");
+  await page.locator(".showcase-bar button", { hasText: "返回设置" }).click();
+  await expect(page.locator(".cover.show")).toHaveCount(0);
+  await expect(page.locator("dialog.settings-dialog[open]")).toBeVisible();
+
+  // Middle-clicking while settings dialog is open also stashes the dialog and restores it on Escape
+  await page.mouse.click(20, 20, { button: "middle" });
+  await expect(page.locator("dialog.settings-dialog")).toBeHidden();
+  await expect(page.locator(".cover.show")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cover.show")).toHaveCount(0);
+  await expect(page.locator("dialog.settings-dialog[open]")).toBeVisible();
+
+  // Close settings, enter wallpaper showcase with middle-click, and exit by clicking blank wallpaper
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog.settings-dialog")).toBeHidden();
   await page.mouse.click(20, 20, { button: "middle" });
   await expect(page.locator(".cover.show")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.mouse.click(20, 20);
   await expect(page.locator(".cover.show")).toHaveCount(0);
 
   // Verify legacy localStorage data migration without persistVersion, and intentional mute preservation

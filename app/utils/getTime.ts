@@ -18,28 +18,30 @@ export const getCurrentTime = () => {
   };
 };
 
-// 时光胶囊
+// 时光胶囊（统一按“已实际度过时间”计算，避免周一/月初刚过 1 分钟即显示已度过 1 天）
 export const getTimeCapsule = () => {
-  // 日进度
-  const todayStartDate = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
-  const todayPassHours = (Date.now() - todayStartDate) / 1000 / 60 / 60;
+  const now = new Date();
+  const todayStartDate = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const todayPassHours = (now.getTime() - todayStartDate) / 1000 / 60 / 60;
   const todayPassHoursPercent = (todayPassHours / 24) * 100;
 
-  // 周进度
-  const weekDay = new Date().getDay() || 7;
-  const weekDayPassPercent = (weekDay / 7) * 100;
+  // 周进度（周一为第 1 天）
+  const weekDay = now.getDay() || 7;
+  const weekElapsedDays = weekDay - 1;
+  const weekDayPassPercent = ((weekElapsedDays + todayPassHours / 24) / 7) * 100;
 
   // 月进度
-  const year = new Date().getFullYear();
-  const date = new Date().getDate();
-  const month = new Date().getMonth() + 1;
+  const year = now.getFullYear();
+  const date = now.getDate();
+  const month = now.getMonth() + 1;
   const monthAll = new Date(year, month, 0).getDate();
-  const monthPassPercent = (date / monthAll) * 100;
+  const monthElapsedDays = date - 1;
+  const monthPassPercent = ((monthElapsedDays + todayPassHours / 24) / monthAll) * 100;
 
   // 年进度
   const yearStartDate = new Date(year, 0, 1).getTime();
   const yearEndDate = new Date(year + 1, 0, 1).getTime();
-  const yearPassHours = (Date.now() - yearStartDate) / 1000 / 60 / 60;
+  const yearPassHours = (now.getTime() - yearStartDate) / 1000 / 60 / 60;
   const yearTotalHours = (yearEndDate - yearStartDate) / 1000 / 60 / 60;
   const yearPassPercent = (yearPassHours / yearTotalHours) * 100;
 
@@ -49,11 +51,11 @@ export const getTimeCapsule = () => {
       pass: Math.floor(todayPassHoursPercent),
     },
     week: {
-      elapsed: weekDay,
+      elapsed: weekElapsedDays,
       pass: Math.floor(weekDayPassPercent),
     },
     month: {
-      elapsed: date,
+      elapsed: monthElapsedDays,
       pass: Math.floor(monthPassPercent),
     },
     year: {
@@ -90,9 +92,12 @@ export const helloInit = () => {
   });
 };
 
-// 默哀模式
-const anniversaries: Record<string, string> = {
-  "4.4": "清明节",
+// 默哀模式（清明节按 2000–2099 年公历精确日期计算，4 月 4 日或 5 日）
+const getQingmingDay = (year: number) => {
+  const y = year % 100;
+  return Math.floor(y * 0.2422 + 4.81) - Math.floor(y / 4);
+};
+const fixedAnniversaries: Record<string, string> = {
   "5.12": "汶川大地震纪念日",
   "7.7": "中国人民抗日战争纪念日",
   "9.18": "九·一八事变纪念日",
@@ -102,13 +107,17 @@ export const checkDays = () => {
   const myDate = new Date();
   const mon = myDate.getMonth() + 1;
   const date = myDate.getDate();
-  const key = `${mon}.${date}`;
-  if (Object.prototype.hasOwnProperty.call(anniversaries, key)) {
+  const label =
+    mon === 4 && date === getQingmingDay(myDate.getFullYear())
+      ? "清明节"
+      : fixedAnniversaries[`${mon}.${date}`];
+  if (label && !document.getElementById("mourning-mode")) {
     const gray = document.createElement("style");
-    gray.innerHTML = "html{filter: grayscale(100%)}";
+    gray.id = "mourning-mode";
+    gray.textContent = "html{filter: grayscale(100%)}";
     document.head.appendChild(gray);
     showToast({
-      message: `今天是${anniversaries[key]}`,
+      message: `今天是${label}`,
       duration: 14000,
       icon: IconSpaCandle,
     });

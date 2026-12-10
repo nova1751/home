@@ -9,14 +9,23 @@
             <span class="dot" aria-hidden="true" /><span>{{ label }}</span>
           </label>
         </div>
-        <button
-          :disabled="store.wallpaperStatus === 'loading'"
-          type="button"
-          class="refresh"
-          @click="store.wallpaperRefresh++"
-        >
-          {{ store.wallpaperStatus === "loading" ? "正在换图…" : store.wallpaperStatus === "error" ? "重新加载" : "换一张壁纸" }}
-        </button>
+        <div class="bg-actions">
+          <button
+            :disabled="store.wallpaperStatus === 'loading'"
+            type="button"
+            class="refresh"
+            @click="store.wallpaperRefresh++"
+          >
+            {{ store.wallpaperStatus === "loading" ? "正在换图…" : store.wallpaperStatus === "error" ? "重新加载" : "换一张壁纸" }}
+          </button>
+          <button
+            type="button"
+            class="refresh"
+            @click="store.enterWallpaperPreview()"
+          >
+            预览壁纸
+          </button>
+        </div>
         <span role="status" class="status">{{ store.wallpaperStatus === "error" ? "加载失败，已保留当前壁纸" : "" }}</span>
       </div>
     </details>
@@ -198,11 +207,17 @@ const playerSwitches = [
     &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   }
 
+  .bg-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+
   .refresh {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-top: 10px;
     width: 100%;
     height: 36px;
     padding: 0 12px;

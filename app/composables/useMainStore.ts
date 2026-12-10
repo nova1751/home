@@ -25,6 +25,7 @@ function buildStore() {
     musicOpenState: false,
     musicListShow: false,
     backgroundShow: false,
+    backgroundReturnDialog: null as "settings" | "playlist" | null,
     boxOpenState: false,
     mobileOpenState: false,
     mobileFuncState: false,
@@ -55,6 +56,31 @@ function buildStore() {
     setPlayerLrc(value: string) { this.playerLrc = value; },
     setPlayerData(title: string, artist: string) { this.playerTitle = title; this.playerArtist = artist; },
     setImgLoadStatus(value: boolean) { this.imgLoadStatus = value; },
+    enterWallpaperPreview() {
+      if (this.backgroundShow) return;
+      if (this.setOpenState) {
+        this.backgroundReturnDialog = "settings";
+        this.setOpenState = false;
+      } else if (this.musicListShow) {
+        this.backgroundReturnDialog = "playlist";
+        this.musicListShow = false;
+      } else {
+        this.backgroundReturnDialog = null;
+      }
+      this.backgroundShow = true;
+    },
+    exitWallpaperPreview() {
+      if (!this.backgroundShow) return;
+      this.backgroundShow = false;
+      const target = this.backgroundReturnDialog;
+      this.backgroundReturnDialog = null;
+      if (target === "settings") this.setOpenState = true;
+      else if (target === "playlist") this.musicListShow = true;
+    },
+    toggleWallpaperPreview() {
+      if (this.backgroundShow) this.exitWallpaperPreview();
+      else this.enterWallpaperPreview();
+    },
   });
 
   if (import.meta.client) {
@@ -66,7 +92,22 @@ function buildStore() {
 
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") as Record<string, unknown>;
-      for (const k of PERSIST_KEYS) if (k in raw && raw[k] !== undefined) (store as Record<string, unknown>)[k] = raw[k];
+      if (typeof raw.coverType === "string" && ["0", "1", "2", "3"].includes(raw.coverType)) {
+        store.coverType = raw.coverType;
+      }
+      if (typeof raw.musicVolume === "number" && Number.isFinite(raw.musicVolume)) {
+        store.musicVolume = Math.min(1, Math.max(0, raw.musicVolume));
+      }
+      if (typeof raw.playerLrcShow === "boolean") store.playerLrcShow = raw.playerLrcShow;
+      if (typeof raw.footerBlur === "boolean") store.footerBlur = raw.footerBlur;
+      if (typeof raw.wallpaperMask === "boolean") store.wallpaperMask = raw.wallpaperMask;
+      if (typeof raw.customCursor === "boolean") store.customCursor = raw.customCursor;
+      if (raw.playerLoop === "all" || raw.playerLoop === "one" || raw.playerLoop === "none") {
+        store.playerLoop = raw.playerLoop;
+      }
+      if (raw.playerOrder === "list" || raw.playerOrder === "random") {
+        store.playerOrder = raw.playerOrder;
+      }
       if (!("persistVersion" in raw)) {
         if (raw.musicVolume === 0) store.musicVolume = 0.7;
         store.persistVersion = 2;
