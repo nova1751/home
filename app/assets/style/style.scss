@@ -95,7 +95,7 @@ p {
 // Transition 动画
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.3s ease-in-out;
+  transition: opacity 0.25s var(--ease-out);
 }
 
 .fade-enter-from,
@@ -103,11 +103,16 @@ p {
   opacity: 0;
 }
 
-// 全站统一的入场和悬停缓动：起步快、收尾慢
+// 全站统一的弹窗表面与动效令牌
 :root {
-  --panel-enter: 650ms;
-  --panel-leave: 420ms;
-  --panel-curve: cubic-bezier(.35, 0, .25, 1);
+  --dialog-bg: rgb(255 255 255 / 40%);
+  --dialog-backdrop: rgb(0 0 0 / 50%);
+  --dialog-radius: 8px;
+  --dialog-enter: 280ms;
+  --dialog-leave: 200ms;
+  --panel-enter: 520ms;
+  --panel-leave: 320ms;
+  --panel-curve: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 

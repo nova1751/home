@@ -65,7 +65,7 @@
   </div>
   <!-- 音乐列表弹窗 -->
   <Teleport to="#teleports">
-    <Transition name="fade" @after-leave="finishPlaylistClose">
+    <Transition name="dialog-backdrop" @after-leave="finishPlaylistClose">
       <dialog
         v-show="store.musicListShow"
         ref="playlistDialog"
@@ -75,7 +75,7 @@
         @cancel.prevent="store.musicListShow = false"
         @click.self="store.musicListShow = false"
       >
-        <Transition name="playlist-zoom">
+        <Transition name="dialog-pop">
           <div v-show="store.musicListShow" class="list" @click.stop>
             <button
               class="close"
@@ -83,7 +83,7 @@
               aria-label="关闭音乐列表"
               @click="store.musicListShow = false"
             >
-              <Icon :icon="IconCloseOne" :size="28" color="#ffffff60" aria-hidden="true" />
+              <Icon :icon="IconCloseOne" :size="26" color="#ffffffb0" aria-hidden="true" />
             </button>
             <div v-if="!store.musicIsOk" class="list-state" role="status" aria-live="polite">
               <p class="list-status">{{ playerStatus }}</p>
@@ -196,12 +196,16 @@ const finishPlaylistClose = () => {
 
 watch(
   [playlistDialog, () => store.musicListShow],
-  ([dialog, open]) => {
+  async ([dialog, open]) => {
     if (dialog && open && !dialog.open) {
       dialog.showModal();
       promoteToastLayer();
       promoteCursorLayer();
       playerRef.value?.showList();
+      await nextTick();
+      if (dialog.open && !dialog.contains(document.activeElement)) {
+        dialog.querySelector<HTMLButtonElement>(".close")?.focus({ preventScroll: true });
+      }
     }
   },
   { flush: "post" },
@@ -383,7 +387,7 @@ watch(volumeNum, (value) => {
   margin: 0;
   padding: 0;
   border: 0;
-  background-color: #00000080;
+  background-color: var(--dialog-backdrop);
   backdrop-filter: blur(20px);
   &[open] {
     display: grid;
@@ -394,33 +398,41 @@ watch(volumeNum, (value) => {
   .list {
     position: relative;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 640px;
-    height: min(600px, calc(100% - 24px));
-    background-color: #ffffff66;
-    border-radius: 6px;
+    width: min(86vw, 760px);
+    height: min(88dvh, 880px, calc(100dvh - 24px));
+    padding: 52px 36px 28px;
+    background: var(--dialog-bg);
+    border-radius: var(--dialog-radius);
     z-index: 999;
     @media (max-width: 720px) {
-      width: 90%;
+      width: calc(100% - 1.5rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+      height: min(86dvh, 720px, calc(100dvh - 24px));
+      padding: 48px 18px 18px;
+    }
+    @media (max-height: 500px) {
+      height: calc(100dvh - 20px);
+      padding: 44px 20px 14px;
     }
     .close {
       position: absolute;
       top: 12px;
       right: 12px;
-      width: 28px;
-      height: 28px;
+      width: 36px;
+      height: 36px;
       display: grid;
       place-items: center;
       padding: 0;
       border: 0;
+      border-radius: 6px;
       background: transparent;
-      color: inherit;
       cursor: pointer;
-      transition: transform 0.3s;
-      &:hover { transform: scale(1.2); }
+      transition: transform 0.25s var(--ease-out);
+      &:hover { transform: scale(1.15); }
       &:active { transform: scale(0.95); }
-      &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     }
     .list-state {
       display: flex;
@@ -460,14 +472,33 @@ watch(volumeNum, (value) => {
   }
 }
 
-.playlist-zoom-enter-active,
-.playlist-zoom-leave-active {
-  transition: transform 0.4s ease-in-out, opacity 0.4s ease-in-out;
+.dialog-backdrop-enter-active {
+  transition: opacity var(--dialog-enter) var(--ease-out);
 }
-.playlist-zoom-leave-active { transition-duration: 0.3s; }
-.playlist-zoom-enter-from,
-.playlist-zoom-leave-to {
+.dialog-backdrop-leave-active {
+  transition: opacity var(--dialog-leave) var(--ease-out);
+}
+.dialog-backdrop-enter-from,
+.dialog-backdrop-leave-to {
   opacity: 0;
-  transform: scale(0) translateY(-600px);
+}
+
+.dialog-pop-enter-active {
+  transition:
+    opacity var(--dialog-enter) var(--ease-out),
+    translate var(--dialog-enter) var(--ease-out),
+    scale var(--dialog-enter) var(--ease-out);
+}
+.dialog-pop-leave-active {
+  transition:
+    opacity var(--dialog-leave) var(--ease-out),
+    translate var(--dialog-leave) var(--ease-out),
+    scale var(--dialog-leave) var(--ease-out);
+}
+.dialog-pop-enter-from,
+.dialog-pop-leave-to {
+  opacity: 0;
+  translate: 0 12px;
+  scale: 0.97;
 }
 </style>

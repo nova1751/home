@@ -7,7 +7,7 @@
       autofocus
       @click="store.setOpenState = false"
     >
-      <Icon :icon="IconCloseOne" :size="24" color="#ffffffb0" aria-hidden="true" />
+      <Icon :icon="IconCloseOne" :size="26" color="#ffffffb0" aria-hidden="true" />
     </button>
     <div class="set-grid">
       <div class="left">
@@ -29,14 +29,10 @@
           </a>
         </div>
         <section class="update">
-          <header class="card-header">更新日志</header>
+          <header class="card-header">关于本站</header>
           <div class="upnote">
-            <div v-for="item in upData.new" :key="item" class="uptext">
-              <Icon :icon="IconAddOne" :size="22" aria-hidden="true" />
-              <span>{{ item }}</span>
-            </div>
-            <div v-for="item in upData.fix" :key="item" class="uptext">
-              <Icon :icon="IconBug" :size="22" aria-hidden="true" />
+            <div v-for="item in aboutItems" :key="item" class="uptext">
+              <Icon :icon="IconCheckSmall" :size="18" aria-hidden="true" />
               <span>{{ item }}</span>
             </div>
           </div>
@@ -54,25 +50,17 @@
 </template>
 
 <script setup lang="ts">
-import { IconAddOne, IconBug, IconCloseOne, IconGithubOne, IconSettingTwo } from "~/utils/icons-lazy";
+import { IconCheckSmall, IconCloseOne, IconGithubOne, IconSettingTwo } from "~/utils/icons-lazy";
 
 const store = useMainStore();
 const { config, domainName, domainSuffix } = useSite();
 
-const upData = {
-  new: [
-    "迁移至 Nuxt 4，页面预渲染为静态 HTML",
-    "音乐播放器、设置等模块按需加载",
-    "壁纸 / 字体转为 WebP / WOFF2",
-    "移除重型 UI 依赖，改用轻量原生控件",
-  ],
-  fix: [
-    "随机壁纸被缓存导致不变化",
-    "音量为 0 时刷新被重置",
-    "建站时长计算误差",
-    "空格键在输入时误触发播放",
-  ],
-};
+const aboutItems = [
+  "基于 Nuxt 4 静态预渲染，轻量化原生交互组件",
+  "支持本地壁纸、必应每日一图与随机图源自由切换",
+  "内建按需加载音乐播放器，支持空格键快捷控播",
+  "中键点击空白处可进入纯壁纸欣赏，按 Esc 退出",
+];
 </script>
 
 <style lang="scss" scoped>
@@ -82,10 +70,10 @@ const upData = {
 
   .close {
     position: absolute;
-    top: 14px;
-    right: 14px;
-    width: 40px;
-    height: 40px;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
     display: grid;
     place-items: center;
     border: 0;
@@ -93,9 +81,10 @@ const upData = {
     background: transparent;
     cursor: pointer;
     z-index: 1;
-    transition: transform 0.3s;
-    &:hover { transform: scale(1.2); }
-    &:active { transform: scale(1); }
+    transition: transform 0.25s var(--ease-out);
+    &:hover { transform: scale(1.15); }
+    &:active { transform: scale(0.95); }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   }
 
   .set-grid {
@@ -168,7 +157,7 @@ const upData = {
             display: flex;
             align-items: center;
             gap: 8px;
-            padding-bottom: 16px;
+            padding-bottom: 14px;
             &:last-child { padding-bottom: 0; }
           }
         }

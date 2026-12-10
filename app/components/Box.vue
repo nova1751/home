@@ -34,7 +34,7 @@
             <div class="progress-fill" :style="{ width: `${timeData[key].pass}%` }" />
           </div>
         </div>
-        <div v-if="startDate.length >= 4 && store.siteStartShow">
+        <div v-if="startDate.length >= 4 && startDateText">
           <span class="text">{{ startDateText }}</span>
         </div>
       </div>
@@ -100,11 +100,11 @@ onBeforeUnmount(() => clearInterval(timeInterval));
     }
 
     @media (hover: hover) {
-      &:hover .i-icon { transform: scale(1.2); }
+      &:hover .i-icon { transform: scale(1.1); }
     }
 
     &:is(:active, [data-pressed]) .i-icon {
-      transform: scale(0.92);
+      transform: scale(0.95);
       transition-duration: 0.08s;
     }
   }

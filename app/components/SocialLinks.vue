@@ -47,7 +47,7 @@ const socialTip = ref("通过这里联系我吧");
     background-color: #00000040;
     backdrop-filter: blur(5px);
     opacity: 0;
-    transition: opacity 0.3s;
+    transition: opacity 0.25s var(--ease-out);
     pointer-events: none;
   }
   @media (max-width: 840px) {

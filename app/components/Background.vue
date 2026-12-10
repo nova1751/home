@@ -4,7 +4,7 @@
       <source v-if="bgUrl === defaultBg" :media="PORTRAIT_MEDIA" :srcset="portraitWallpaper(bgUrl)" />
       <img :src="bgUrl" class="bg" alt="cover" fetchpriority="high" @animationend="imgAnimationEnd" />
     </picture>
-    <div :class="store.backgroundShow ? 'gray hidden' : 'gray'" />
+    <div :class="['gray', { hidden: store.backgroundShow || !wallpaperMaskActive }]" />
     <Transition name="fade" mode="out-in">
       <a
         v-if="store.backgroundShow && bgUrl && store.coverType !== '3'"
@@ -25,6 +25,8 @@ import { IconError } from "~/utils/icons";
 const store = useMainStore();
 const bgUrl = ref<string | null>(null);
 const bgRevealed = ref(false); // 淡入已完成
+const mounted = ref(false);
+const wallpaperMaskActive = computed(() => (mounted.value ? store.wallpaperMask : true));
 const emit = defineEmits(["loadComplete"]);
 
 // 默认壁纸数量（在 nuxt.config.ts 中配置）
@@ -33,6 +35,8 @@ const BG_COUNT = useRuntimeConfig().public.bgCount;
 const BG_TIMEOUT = 2000;
 
 let defaultBg = "";
+let defaultBgIndex = 1;
+let bingIndex = 0;
 let loadTimer: ReturnType<typeof setTimeout> | undefined;
 let welcomed = false;
 let requestId = 0;
@@ -45,7 +49,7 @@ const releaseBg = (url: string | null) => {
 const selectBg = async (type: string, signal: AbortSignal) => {
   if (type === "1") {
     const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
-    return `https://bing.biturl.top/?resolution=1920&format=image&index=0&mkt=zh-CN&day=${day}`;
+    return `https://bing.biturl.top/?resolution=1920&format=image&index=${bingIndex}&mkt=zh-CN&day=${day}`;
   }
   if (type === "2") {
     const response = await fetch(
@@ -139,14 +143,33 @@ const imgAnimationEnd = () => {
   welcome();
 };
 
-// 监听壁纸切换
-watch([() => store.coverType, () => store.wallpaperRefresh], ([type]) => changeBg(type));
+// 监听壁纸切换与手动换图
+watch(
+  [() => store.coverType, () => store.wallpaperRefresh],
+  ([type, refresh], [prevType, prevRefresh]) => {
+    const isRefresh = type === prevType && refresh !== prevRefresh;
+    const shouldAdvance = isRefresh && store.wallpaperStatus !== "error";
+    if (type !== prevType && type === "1") bingIndex = 0;
+    if (shouldAdvance) {
+      if (type === "0" && BG_COUNT > 1) {
+        defaultBgIndex = (defaultBgIndex % BG_COUNT) + 1;
+        defaultBg = `/images/background${defaultBgIndex}.webp`;
+      } else if (type === "1") {
+        bingIndex = (bingIndex + 1) % 8;
+      }
+    }
+    void changeBg(type);
+  },
+);
 
 onMounted(() => {
+  mounted.value = true;
   // 优先使用 <head> 内联脚本已开始预加载的壁纸
   defaultBg =
     (window as { __BG__?: string }).__BG__ ||
     `/images/background${Math.floor(Math.random() * BG_COUNT) + 1}.webp`;
+  const matchedIndex = Number(defaultBg.match(/background(\d+)\.webp$/)?.[1]);
+  if (matchedIndex >= 1 && matchedIndex <= BG_COUNT) defaultBgIndex = matchedIndex;
   void changeBg(store.coverType);
   loadTimer = setTimeout(() => {
     store.setImgLoadStatus(true);
@@ -215,37 +238,37 @@ onBeforeUnmount(() => {
       radial-gradient(rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.5) 100%),
       radial-gradient(rgba(0, 0, 0, 0) 33%, rgba(0, 0, 0, 0.3) 166%);
 
-    transition: opacity 1.5s;
+    transition: opacity 0.6s var(--ease-out);
     &.hidden {
       opacity: 0;
     }
   }
   .down {
-    font-size: 16px;
+    font-size: 15px;
     color: white;
     position: absolute;
     bottom: 30px;
     left: 0;
     right: 0;
     margin: 0 auto;
-    display: block;
-    padding: 20px 26px;
+    padding: 0 20px;
     border-radius: 8px;
     background-color: #00000030;
-    width: 120px;
-    height: 30px;
+    backdrop-filter: blur(10px);
+    width: fit-content;
+    height: 40px;
     display: flex;
     justify-content: center;
     align-items: center;
     transition:
-      transform 0.3s,
-      background-color 0.3s;
+      transform 0.25s var(--ease-out),
+      background-color 0.2s var(--ease-out);
     &:hover {
-      transform: scale(1.05);
+      transform: scale(1.04);
       background-color: #00000060;
     }
     &:active {
-      transform: scale(1);
+      transform: scale(0.98);
     }
   }
 }

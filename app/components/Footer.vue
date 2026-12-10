@@ -1,5 +1,5 @@
 <template>
-  <footer id="footer" :class="{ blur: mounted && store.footerBlur }">
+  <footer id="footer" :class="{ blur: footerBlurActive }">
     <Transition name="fade">
       <div v-if="!store.playerState || !store.playerLrcShow" class="power">
         <span>
@@ -25,11 +25,17 @@
         </a>
       </div>
       <div v-else class="lrc">
-        <div class="lrc-all">
+        <button
+          type="button"
+          class="lrc-all"
+          aria-label="打开音乐列表"
+          title="打开音乐列表"
+          @click="openPlaylist"
+        >
           <Icon :icon="IconMusicOne" :size="18" color="#efefef" aria-hidden="true" />
           <span :key="store.getPlayerLrc" class="lrc-text text-hidden">{{ store.getPlayerLrc }}</span>
           <Icon :icon="IconMusicOne" :size="18" color="#efefef" aria-hidden="true" />
-        </div>
+        </button>
       </div>
     </Transition>
   </footer>
@@ -48,8 +54,13 @@ const siteIcp = config.siteIcp;
 const siteAnthor = config.siteAuthor;
 const siteUrl = siteLink;
 
-// 底栏模糊为本地设置，挂载后再应用，避免与预渲染内容不一致
+// 默认开启毛玻璃预渲染，挂载后再同步用户本地偏好，既零闪烁又无 hydration 警告
 const mounted = ref(false);
+const footerBlurActive = computed(() => (mounted.value ? store.footerBlur : true));
+const openPlaylist = () => {
+  store.musicLoaded = true;
+  store.musicListShow = true;
+};
 onMounted(() => (mounted.value = true));
 </script>
 
@@ -74,16 +85,28 @@ onMounted(() => (mounted.value = true));
     align-items: center;
     justify-content: center;
     .lrc-all {
-      width: 98%;
+      max-width: 98%;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      line-height: inherit;
+      cursor: pointer;
       display: flex;
       flex-direction: row;
       justify-content: center;
       align-items: center;
+      transition: opacity 0.2s var(--ease-out);
+      &:hover { opacity: 0.85; }
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
       .lrc-text {
         margin: 0 8px;
         animation: lyric-in 0.15s ease-out;
       }
       .i-icon {
+        flex: none;
         width: 18px;
         height: 18px;
         display: inherit;

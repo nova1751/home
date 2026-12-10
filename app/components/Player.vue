@@ -133,7 +133,7 @@ const loadPlaylist = async (allowAutomaticRetry: boolean) => {
     store.musicIsOk = true;
     store.musicLoadFailed = false;
     if (store.musicListShow) instance.list.show();
-    if (store.pendingPlayToggle || store.playerAutoplay) {
+    if (store.pendingPlayToggle) {
       store.pendingPlayToggle = false;
       instance.play();
     }
@@ -263,7 +263,11 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
 
 <style lang="scss" scoped>
 .aplayer {
-  width: 80%;
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   color: inherit;
   background: transparent;
   border-radius: 6px;
@@ -274,6 +278,7 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
   }
   :deep(.aplayer-body) {
     // This skin renders lyrics and titles here and supplies transport controls outside the panel.
+    flex: none;
     display: block;
     background-color: transparent;
     .aplayer-pic {
@@ -322,12 +327,18 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
     }
   }
   :deep(.aplayer-list) {
-    margin-top: 6px;
-    height: min(v-bind(listHeight), max(0px, calc(100dvh - 180px)));
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    margin-top: 8px;
     background-color: transparent;
     // The dialog animates the whole panel. The list needs its final height for scroll positioning.
     transition: none;
+    &:not(.aplayer-list-hide) {
+      max-height: none !important;
+    }
     ol {
+      height: 100%;
       max-height: 100% !important; // APlayer sets a fixed maximum inline.
       &::-webkit-scrollbar-track {
         background-color: transparent;
@@ -342,7 +353,7 @@ defineExpose({ playToggle, changeVolume, changeSong, showList, retryLoad });
           background: #ffffff40;
           border-radius: 6px;
         }
-        transition: background-color 0.3s;
+        transition: background-color 0.2s var(--ease-out);
         &:hover {
           background: #ffffff26 !important;
           border-radius: 6px !important;

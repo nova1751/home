@@ -289,38 +289,42 @@ onBeforeUnmount(() => {
     overflow: auto;
     overscroll-behavior: contain;
     border: 0;
-    border-radius: 8px;
-    background: rgb(255 255 255 / 40%);
+    border-radius: var(--dialog-radius);
+    background: var(--dialog-bg);
     color: #fff;
-    --dialog-duration: var(--panel-leave);
+    --dialog-duration: var(--dialog-leave);
     opacity: 0;
-    translate: 0 16px;
+    translate: 0 12px;
+    scale: 0.97;
     transition:
-      opacity var(--dialog-duration) ease,
-      translate var(--dialog-duration) var(--panel-curve),
+      opacity var(--dialog-duration) var(--ease-out),
+      translate var(--dialog-duration) var(--ease-out),
+      scale var(--dialog-duration) var(--ease-out),
       display var(--dialog-duration) allow-discrete,
       overlay var(--dialog-duration) allow-discrete;
     &[open] {
-      --dialog-duration: var(--panel-enter);
+      --dialog-duration: var(--dialog-enter);
       opacity: 1;
       translate: 0;
+      scale: 1;
       @starting-style {
         opacity: 0;
-        translate: 0 16px;
+        translate: 0 12px;
+        scale: 0.97;
       }
     }
     &::backdrop {
-      --dialog-duration: var(--panel-leave);
-      background: rgb(0 0 0 / 50%);
+      --dialog-duration: var(--dialog-leave);
+      background: var(--dialog-backdrop);
       backdrop-filter: blur(20px);
       opacity: 0;
       transition:
-        opacity var(--dialog-duration) ease,
+        opacity var(--dialog-duration) var(--ease-out),
         display var(--dialog-duration) allow-discrete,
         overlay var(--dialog-duration) allow-discrete;
     }
     &[open]::backdrop {
-      --dialog-duration: var(--panel-enter);
+      --dialog-duration: var(--dialog-enter);
       opacity: 1;
       @starting-style {
         opacity: 0;

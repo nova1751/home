@@ -19,8 +19,16 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (document.readyState === "complete") loadFont();
     else window.addEventListener("load", loadFont, { once: true });
 
-    // 自定义鼠标
-    cursorInit();
+    // 自定义鼠标（跟随设置开关实时启停）
+    let stopCursor: (() => void) | undefined;
+    watch(
+      () => store.customCursor,
+      (enabled) => {
+        stopCursor?.();
+        stopCursor = enabled ? cursorInit() : undefined;
+      },
+      { immediate: true },
+    );
 
     let pressedElement: Element | null = null;
     const releasePress = () => {
@@ -51,10 +59,26 @@ export default defineNuxtPlugin((nuxtApp) => {
       event.preventDefault();
       store.backgroundShow = !store.backgroundShow;
       showToast({
-        message: `已${store.backgroundShow ? "开启" : "退出"}壁纸展示状态`,
+        message: store.backgroundShow ? "已开启壁纸展示，按 Esc 或中键退出" : "已退出壁纸展示状态",
         grouping: true,
       });
     });
+
+    // Esc 退出纯壁纸展示模式（捕获阶段优先处理，避免被隐藏面板上的 @keydown.esc.stop 拦截）
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Escape" || !store.backgroundShow || store.setOpenState || store.musicListShow)
+          return;
+        event.stopPropagation();
+        store.backgroundShow = false;
+        showToast({
+          message: "已退出壁纸展示状态",
+          grouping: true,
+        });
+      },
+      { capture: true },
+    );
 
     // 清理早期 PWA 版本遗留的 Service Worker 与缓存，避免拦截站点与接口更新
     if ("serviceWorker" in navigator) {

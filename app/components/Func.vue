@@ -45,10 +45,10 @@ let timeInterval: ReturnType<typeof setInterval> | undefined;
 
 const playerHasId = !!useRuntimeConfig().public.songId;
 
-// 真正按需挂载音乐组件：开启自动播放或用户点击入口 / 按空格时才加载 Music 与 APlayer 分包
+// 真正按需挂载音乐组件：用户打开音乐面板、歌单弹窗或按空格时才加载 Music 与 APlayer 分包
 const musicMounted = ref(false);
 watch(
-  () => store.musicLoaded || store.musicOpenState || store.musicListShow || store.playerAutoplay,
+  () => store.musicLoaded || store.musicOpenState || store.musicListShow,
   (needed) => {
     if (needed && playerHasId) musicMounted.value = true;
   },
@@ -68,7 +68,6 @@ const updateTimeData = () => {
 };
 
 onMounted(() => {
-  if (playerHasId && store.playerAutoplay) musicMounted.value = true;
   window.addEventListener("keydown", onSpaceBeforeMount);
   updateTimeData();
   timeInterval = setInterval(updateTimeData, 1000);

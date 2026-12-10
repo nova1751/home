@@ -134,7 +134,7 @@ test("time capsule, settings dialog, summary Spacebar guard, and localStorage pe
   await page.locator(".box .setting").click();
   await expect(page.locator("dialog.settings-dialog[open]")).toBeVisible();
 
-  const customDetails = page.locator(".setting details", { hasText: "个性化调整" });
+  const customDetails = page.locator(".setting details", { hasText: "界面外观" });
   const customSummary = customDetails.locator("summary");
   await customSummary.focus();
   await page.keyboard.press("Space");
@@ -156,7 +156,52 @@ test("time capsule, settings dialog, summary Spacebar guard, and localStorage pe
   expect(afterChecked).not.toBe(beforeChecked);
 
   const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem("data") || "{}"));
-  expect(persisted.siteStartShow).toBe(afterChecked === "true");
+  expect(persisted.footerBlur).toBe(afterChecked === "true");
+
+  // Wallpaper mask and custom cursor toggles take effect immediately
+  const maskSwitch = customDetails.getByRole("switch", { name: "壁纸暗角遮罩" });
+  await maskSwitch.click();
+  await expect(page.locator(".cover .gray.hidden")).toHaveCount(1);
+  await maskSwitch.click();
+  await expect(page.locator(".cover .gray.hidden")).toHaveCount(0);
+
+  const cursorSwitch = customDetails.getByRole("switch", { name: "自定义鼠标" });
+  await expect(page.locator("#cursor")).toHaveCount(1);
+  await cursorSwitch.click();
+  await expect(page.locator("#cursor")).toHaveCount(0);
+  await cursorSwitch.click();
+  await expect(page.locator("#cursor")).toHaveCount(1);
+
+  // Default wallpaper and Bing daily wallpaper both support cycling via "换一张壁纸"
+  await page.locator(".setting summary", { hasText: "个性壁纸" }).click();
+  const bgImg = page.locator(".cover .bg");
+  const initialBg = await bgImg.getAttribute("src");
+  await page.locator(".setting button.refresh").click();
+  await expect.poll(() => bgImg.getAttribute("src")).not.toBe(initialBg);
+
+  const bingRequests: string[] = [];
+  await page.route("https://bing.biturl.top/**", (route) => {
+    bingRequests.push(route.request().url());
+    return route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"></svg>',
+    });
+  });
+  await page.locator(".setting label.radio", { hasText: "每日一图" }).click();
+  await expect.poll(() => bingRequests.length).toBe(1);
+  expect(bingRequests[0]).toContain("index=0");
+  await page.locator(".setting button.refresh").click();
+  await expect.poll(() => bingRequests.length).toBe(2);
+  expect(bingRequests[1]).toContain("index=1");
+
+  // Close settings, enter wallpaper showcase with middle-click, and exit with Escape
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog.settings-dialog")).toBeHidden();
+  await page.mouse.click(20, 20, { button: "middle" });
+  await expect(page.locator(".cover.show")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cover.show")).toHaveCount(0);
 
   // Verify legacy localStorage data migration without persistVersion, and intentional mute preservation
   await page.evaluate(() => {
@@ -257,7 +302,7 @@ test("lazy music panel, playlist modal, and post-mount settings Spacebar guard",
   await page.locator(".description").click();
   await page.locator(".box .setting").click();
   await expect(page.locator("dialog.settings-dialog[open]")).toBeVisible();
-  await page.locator(".setting summary", { hasText: "个性化调整" }).focus();
+  await page.locator(".setting summary", { hasText: "界面外观" }).focus();
   await page.keyboard.press("Space");
   await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
 
@@ -283,6 +328,14 @@ test("cold-start first Spacebar press loads and starts playback immediately", as
     .poll(() => page.evaluate(() => (window as TestWindow).__playCalls ?? 0))
     .toBeGreaterThanOrEqual(1);
   await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "暂停");
+  // Clicking the live footer lyric bar opens the playlist modal and returns focus on Escape
+  const lrcButton = page.locator("#footer button.lrc-all");
+  await lrcButton.click();
+  await expect(page.locator("dialog.music-list[open]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog.music-list")).toBeHidden();
+  await expect(lrcButton).toBeFocused();
+  await lrcButton.blur();
   await page.keyboard.press("Space");
   await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
   expect(pageErrors).toEqual([]);
@@ -323,7 +376,7 @@ test("album preloads the next track and updates the homepage title and lyrics at
   await expect(page.locator("#music-controls button.state")).toHaveAttribute("aria-label", "播放");
 });
 
-test("musicClick modal shows error, fallback link, and recovers on retry after 404", async ({
+test("playlist modal shows error, fallback link, and recovers on retry after 404", async ({
   page,
 }) => {
   let shouldFailPlaylist = true;
@@ -346,12 +399,11 @@ test("musicClick modal shows error, fallback link, and recovers on retry after 4
       },
     ],
   });
-  await page.addInitScript(() => {
-    localStorage.setItem("data", JSON.stringify({ musicClick: true, persistVersion: 2 }));
-  });
 
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.locator(".link-all a", { hasText: "音乐" }).click();
+  await page.locator(".hitokoto").hover();
+  await page.locator(".hitokoto .open-music").click();
+  await page.locator("#music-controls button", { hasText: "音乐列表" }).click();
   await expect(page.locator(".music-list .list-status")).toHaveText("歌单暂不可用");
   const errorToast = page.locator(".toast-pill", { hasText: "播放器加载失败" });
   await expect(errorToast).toBeVisible();
@@ -443,9 +495,10 @@ test("playlist fits a landscape phone and returns keyboard focus to its opener",
     contentType: "text/plain", body: `[00:00]${currentLine}\n[03:00]playing gypsy`,
   }));
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.addInitScript(() => localStorage.setItem("data", JSON.stringify({ musicClick: true, persistVersion: 2 })));
   await page.goto("/", { waitUntil: "networkidle" });
-  const opener = page.locator(".link-all a").filter({ hasText: "音乐" });
+  await page.locator(".widget-toggle").click();
+  await page.locator(".hitokoto .open-music").click();
+  const opener = page.locator("#music-controls button", { hasText: "音乐列表" });
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "音乐列表" });
   const close = dialog.getByRole("button", { name: "关闭音乐列表" });

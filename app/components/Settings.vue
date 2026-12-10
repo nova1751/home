@@ -10,7 +10,6 @@
           </label>
         </div>
         <button
-          v-if="store.coverType === '2' || store.coverType === '3' || store.wallpaperStatus === 'error'"
           :disabled="store.wallpaperStatus === 'loading'"
           type="button"
           class="refresh"
@@ -23,28 +22,28 @@
     </details>
 
     <details name="settings" class="panel">
-      <summary><span>个性化调整</span><span class="arrow" aria-hidden="true">›</span></summary>
+      <summary><span>界面外观</span><span class="arrow" aria-hidden="true">›</span></summary>
       <div class="body">
-        <div v-for="[key, label] in SWITCHES" :key="key" class="item">
-          <span>{{ label }}</span>
+        <div v-for="sw in appearanceSwitches" :key="sw.label" class="item">
+          <span>{{ sw.label }}</span>
           <button
             type="button"
             role="switch"
             class="switch"
-            :class="{ on: store[key] }"
-            :aria-checked="store[key]"
-            :aria-label="label"
-            @click="store[key] = !store[key]"
+            :class="{ on: sw.on() }"
+            :aria-checked="sw.on()"
+            :aria-label="sw.label"
+            @click="sw.toggle()"
           >
             <span class="thumb" />
-            <Icon class="prompt" :icon="store[key] ? IconCheckSmall : IconCloseSmall" :size="12" aria-hidden="true" />
+            <Icon class="prompt" :icon="sw.on() ? IconCheckSmall : IconCloseSmall" :size="12" aria-hidden="true" />
           </button>
         </div>
       </div>
     </details>
 
     <details name="settings" class="panel">
-      <summary><span>播放器配置</span><span class="arrow" aria-hidden="true">›</span></summary>
+      <summary><span>音乐播放器</span><span class="arrow" aria-hidden="true">›</span></summary>
       <div class="body">
         <div v-for="sw in playerSwitches" :key="sw.label" class="item">
           <span>{{ sw.label }}</span>
@@ -82,14 +81,20 @@ import { IconCheckSmall } from "~/utils/icons-lazy";
 const store = useMainStore();
 const WALLPAPERS = [["0", "默认壁纸"], ["1", "每日一图"], ["2", "随机风景"], ["3", "随机动漫"]] as const;
 const LOOPS = [["all", "列表"], ["one", "单曲"], ["none", "不循环"]] as const;
-const SWITCHES = [
-  ["siteStartShow", "建站日期显示"],
-  ["musicClick", "音乐点击是否打开面板"],
-  ["playerLrcShow", "底栏歌词显示"],
-  ["footerBlur", "底栏背景模糊"],
-] as const;
+const finePointer = ref(false);
+onMounted(() => {
+  finePointer.value = window.matchMedia("(pointer: fine)").matches;
+});
+
+const appearanceSwitches = computed(() => [
+  { label: "底栏背景模糊", on: () => store.footerBlur, toggle: () => (store.footerBlur = !store.footerBlur) },
+  { label: "壁纸暗角遮罩", on: () => store.wallpaperMask, toggle: () => (store.wallpaperMask = !store.wallpaperMask) },
+  ...(finePointer.value
+    ? [{ label: "自定义鼠标", on: () => store.customCursor, toggle: () => (store.customCursor = !store.customCursor) }]
+    : []),
+]);
 const playerSwitches = [
-  { label: "自动播放", on: () => store.playerAutoplay, toggle: () => (store.playerAutoplay = !store.playerAutoplay) },
+  { label: "底栏歌词显示", on: () => store.playerLrcShow, toggle: () => (store.playerLrcShow = !store.playerLrcShow) },
   { label: "随机播放", on: () => store.playerOrder === "random", toggle: () => (store.playerOrder = store.playerOrder === "random" ? "list" : "random") },
 ];
 </script>
@@ -113,7 +118,7 @@ const playerSwitches = [
       cursor: pointer;
       &::-webkit-details-marker { display: none; }
       &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-      .arrow { font-size: 18px; transition: transform 0.25s; }
+      .arrow { font-size: 18px; transition: transform 0.25s var(--ease-out); }
     }
     &[open] summary .arrow { transform: rotate(90deg); }
     .body {
@@ -151,7 +156,7 @@ const playerSwitches = [
     border: 2px solid transparent;
     font-size: 14px;
     cursor: pointer;
-    transition: background-color 0.2s, border-color 0.2s;
+    transition: background-color 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
     input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     .dot {
       width: 14px;
@@ -161,7 +166,7 @@ const playerSwitches = [
       background: #ffffff06;
       display: grid;
       place-items: center;
-      &::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; scale: 0; transition: scale 0.15s; }
+      &::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; scale: 0; transition: scale 0.15s var(--ease-out); }
     }
     &.on {
       background: #ffffff06;
@@ -194,18 +199,24 @@ const playerSwitches = [
   }
 
   .refresh {
-    display: block;
-    margin: 12px auto 0;
-    padding: 6px 12px;
-    font: inherit;
-    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 10px;
     width: 100%;
-    background: #ffffff24;
-    border: 1px solid #ffffff45;
-    border-radius: 6px;
+    height: 36px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 14px;
+    background: #ffffff26;
+    border: 0;
+    border-radius: 8px;
     cursor: pointer;
-    &:disabled { cursor: wait; }
-    &:active:enabled { background: #ffffff40; }
+    transition: background-color 0.2s var(--ease-out);
+    &:hover:enabled { background: #ffffff38; }
+    &:disabled { cursor: wait; opacity: 0.7; }
+    &:active:enabled { background: #ffffff48; }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   }
 
   .status:not(:empty) { display: block; margin-top: 8px; text-align: center; }

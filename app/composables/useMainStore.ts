@@ -5,8 +5,8 @@ export type PlayerOrder = "list" | "random";
 
 const STORAGE_KEY = "data";
 const PERSIST_KEYS = [
-  "coverType", "musicVolume", "siteStartShow", "musicClick", "playerLrcShow",
-  "footerBlur", "playerAutoplay", "playerLoop", "playerOrder", "persistVersion",
+  "coverType", "musicVolume", "playerLrcShow", "footerBlur", "wallpaperMask", "customCursor",
+  "playerLoop", "playerOrder", "persistVersion",
 ] as const;
 
 function buildStore() {
@@ -16,8 +16,6 @@ function buildStore() {
     coverType: "0",
     wallpaperStatus: "ready" as "loading" | "ready" | "error",
     wallpaperRefresh: 0,
-    siteStartShow: false,
-    musicClick: false,
     musicLoaded: false,
     pendingPlayToggle: false,
     musicIsOk: false,
@@ -37,7 +35,8 @@ function buildStore() {
     playerLrc: "歌词加载中",
     playerLrcShow: true,
     footerBlur: true,
-    playerAutoplay: false,
+    wallpaperMask: true,
+    customCursor: true,
     playerLoop: "all" as PlayerLoop,
     playerOrder: "list" as PlayerOrder,
     persistVersion: 2,
