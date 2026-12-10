@@ -341,6 +341,17 @@ test("cold-start first Spacebar press loads and starts playback immediately", as
       win.__playCalls = (win.__playCalls ?? 0) + 1;
       start.apply(this, args);
     };
+    const postMessage = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (message: unknown, ...rest: unknown[]) {
+      if (
+        message &&
+        typeof message === "object" &&
+        (message as { type?: string }).type === "play"
+      ) {
+        win.__playCalls = (win.__playCalls ?? 0) + 1;
+      }
+      return (postMessage as (...args: unknown[]) => void).call(this, message, ...rest);
+    };
   });
 
   await page.goto("/", { waitUntil: "networkidle" });
