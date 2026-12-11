@@ -85,11 +85,11 @@ Both this homepage and the companion blog call the same-origin `GET /api/weather
 
 ### Static Hosting (Recommended)
 
-`pnpm build` outputs the prerendered site to `.output/public`, ready for **Cloudflare Pages**, **Vercel**, **Netlify**, or any static file host:
+`pnpm build` outputs the prerendered site to `.output/public`, ready for **Cloudflare Workers Static Assets**, **Cloudflare Pages**, **Vercel**, **Netlify**, or any static file host:
 
 - **Build command**: `pnpm build`
 - **Output directory**: `.output/public`
-- `public/_headers` ships preconfigured caching headers for HTML, immutable `/_nuxt/*` assets, fonts, and images on Cloudflare Pages.
+- [`wrangler.jsonc`](./wrangler.jsonc) and [`public/_headers`](./public/_headers) configure Cloudflare Workers Static Assets hosting and caching headers for HTML, immutable `/_nuxt/*` assets, fonts, and images.
 
 ### Docker
 
@@ -108,7 +108,7 @@ The multi-stage `Dockerfile` serves `.output/public` with `nginx:alpine` on port
 
 ### GitHub Actions
 
-[`.github/workflows/build.yml`](./.github/workflows/build.yml) runs ESLint, `nuxt typecheck`, `pnpm build`, and Playwright E2E tests on every push to `main` and pull request, then uploads `.output/public` as a workflow artifact.
+[`.github/workflows/build.yml`](./.github/workflows/build.yml) runs ESLint, `nuxt typecheck`, `pnpm build`, and Playwright E2E tests on every push to `main` and pull request. On `main` pushes and manual dispatches, it deploys the verified `.output/public` artifact to Cloudflare Workers Static Assets using the `CLOUDFLARE_ACCOUNT_ID` Actions variable and `CLOUDFLARE_API_TOKEN` secret.
 
 ## Project Structure
 

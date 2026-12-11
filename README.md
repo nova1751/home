@@ -85,11 +85,11 @@ pnpm dev
 
 ### 静态托管（推荐）
 
-执行 `pnpm build` 后，所有静态产物输出至 `.output/public`，可直接部署到 **Cloudflare Pages**、**Vercel**、**Netlify** 或任意静态文件服务器：
+执行 `pnpm build` 后，所有静态产物输出至 `.output/public`，可直接部署到 **Cloudflare Workers Static Assets**、**Cloudflare Pages**、**Vercel**、**Netlify** 或任意静态文件服务器：
 
 - **构建命令**：`pnpm build`
 - **输出目录**：`.output/public`
-- `public/_headers` 已为 HTML、`_nuxt/*` 哈希资源、字体与图片配置好缓存策略（适用于 Cloudflare Pages）。
+- 根目录 [`wrangler.jsonc`](./wrangler.jsonc) 与 [`public/_headers`](./public/_headers) 已配置 Cloudflare Workers Static Assets 静态托管及 HTML、`_nuxt/*` 哈希资源、字体与图片的缓存策略。
 
 ### Docker
 
@@ -108,7 +108,7 @@ docker compose up -d
 
 ### GitHub Actions
 
-仓库内建 [`.github/workflows/build.yml`](./.github/workflows/build.yml)，在推送到 `main` 或提交 Pull Request 时自动执行 ESLint、TypeScript 类型检查、`pnpm build` 与 Playwright 端到端测试，并将 `.output/public` 上传为构建产物。
+仓库内建 [`.github/workflows/build.yml`](./.github/workflows/build.yml)，在推送到 `main` 或提交 Pull Request 时自动执行 ESLint、TypeScript 类型检查、`pnpm build` 与 Playwright 端到端测试；`main` 推送及手动触发通过后，使用 GitHub Actions 变量 `CLOUDFLARE_ACCOUNT_ID` 和密钥 `CLOUDFLARE_API_TOKEN` 将同一份 `.output/public` 产物部署到 Cloudflare Workers Static Assets。
 
 ## 项目结构
 
