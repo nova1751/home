@@ -1,140 +1,135 @@
-English | [Chinese](./README.md)
+<div align="center">
 
-<p>
-<strong><h2>無名の主页</h2></strong>
-Simple little homepage, had enough of the original one and made a new one
-</p>
+# Home
 
-![無名の主页](https://s2.loli.net/2022/07/14/K5JigfvDoNewtuS.webp)
+**A fast, statically prerendered personal start page built with Nuxt 4 and an on-demand gapless music player.**
 
->The logo font on the home page has been compressed, so if you use a font other than this logo, it will change back to the default font, Here is the [full font](https://file.4everland.app/font/Other/Pacifico-Regular.ttf)  
+[![Build](https://github.com/nova1751/home/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/nova1751/home/actions/workflows/build.yml)
+![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00dc82?logo=nuxt&logoColor=white)
+[![MIT License](https://img.shields.io/badge/license-MIT-427d6a)](./LICENSE)
 
-### Demo
+**[Live Site](https://refrain.site)** · [Features](#features) · [Quick Start](#quick-start) · [Configuration](#configuration) · [Deployment](#deployment) · [简体中文](./README.md)
 
->Due to CDN caching, you may need `Ctrl` + `F5` to force a browser cache refresh to see the latest results
+</div>
 
-- [無名の主页](https://www.imsyy.top)
-- [無名の主页 - Dev](https://home-imsyy.vercel.app)
-- [無名の主页 - Standby](https://home-5iw.pages.dev)
+## Features
 
-### Functions
+- **Static prerendering & fast first paint**: Built with Nuxt 4 (`nuxt generate`). An inline `<head>` script renders a 32px WebP blur placeholder on the very first frame and preloads the wallpaper with high priority, while `sharp` generates 3:4 portrait crops at build time for narrow viewports.
+- **Multiple wallpaper sources & showcase mode**: Switch between the local WebP gallery, Bing Daily, random 4K scenery, and random anime wallpapers. Middle-click any empty area (or open Settings) to enter full-screen wallpaper preview with quick refresh and download controls (`Esc` or click to exit).
+- **On-demand gapless music player**: Powered by [`@nova1751/aplayer`](https://github.com/nova1751/aplayer). Hovering or focusing the music entry pre-warms the player chunk and playlist silently. Supports streaming gapless playback for albums and playlists, automatic primary/fallback API recovery, 15-minute playlist caching, Spacebar play/pause toggle, footer lyrics, and system Media Session controls.
+- **Live weather, Hitokoto & time progress**: Fetches visitor weather through a same-origin `GET /api/weather/local` endpoint (zero client-side API keys), paired with Hitokoto quotes, an LED digital clock, and day/week/month/year progress bars.
+- **Lightweight & accessible**: No Pinia or heavy UI/icon libraries—state is managed via Nuxt composables and inline SVG icons are split for lazy loading. Includes responsive mobile navigation, keyboard and focus management, optional custom cursor on fine-pointer devices, and desktop/mobile Playwright E2E coverage.
 
-- [x] Loading animation
-- [x] Site description
-- [x] Hitokoto
-- [x] Date and time
-- [x] Live weather
-- [x] Time progress bar
-- [x] Music player
-- [x] Mobile adaptation
+## Quick Start
 
-* [ ] Player cancels using Aplayer
-
-### Deployment
-
-* **Installation** [node.js](https://nodejs.org/zh-cn/) **Environment**
-
-  > node >= 20.19 (22 LTS recommended)  
-  > pnpm >= 10
-  
-* Then run the `cmd` terminal with **administrator privileges** and `cd` to the project root directory
-* In the `terminal` type:
+Requires Node.js `>= 20.19` (22 LTS recommended) and `pnpm` (`pnpm@10.33.0` declared in `package.json`).
 
 ```bash
-# Install pnpm
-npm install -g pnpm
-
-# Install the dependencies
 pnpm install
-
-# Preview
 pnpm dev
-
-# Build
-pnpm build
 ```
 
-> Once the build is complete, the prerendered files in `.output/public` can be uploaded to a server, or deployed with a hosting platform such as `Vercel` / `Netlify` / `Cloudflare Pages` (output directory `.output/public`, build command `pnpm build`).
+| Command | Description |
+| --- | --- |
+| `pnpm dev` | Start the development server (`nuxt dev --host`) |
+| `pnpm build` | Prerender the static site into `.output/public` (also crops portrait wallpapers) |
+| `pnpm preview` | Serve `.output/public` locally |
+| `pnpm typecheck` | Run `nuxt typecheck` |
+| `pnpm lint` | Run ESLint with auto-fix (`pnpm exec eslint .` for read-only CI checks) |
+| `pnpm format` | Format `app/` with Prettier |
+| `pnpm test:e2e` | Run Playwright E2E tests against `.output/public` (run `pnpm build` first) |
+
+> [!TIP]
+> To reuse your local Chrome installation for E2E tests without downloading Chromium, run `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`.
+
+## Configuration
+
+### Environment Variables
+
+Site metadata and music settings are injected at build time from `.env` (see [`nuxt.config.ts`](./nuxt.config.ts)):
+
+| Variable | Description |
+| --- | --- |
+| `VITE_SITE_NAME` / `VITE_SITE_AUTHOR` (or legacy `VITE_SITE_ANTHOR`) | Site title and author name |
+| `VITE_SITE_DES` / `VITE_SITE_KEYWORDS` | `<meta>` description and keywords |
+| `VITE_SITE_URL` | Domain displayed in the hero logo and footer link |
+| `VITE_SITE_LOGO` / `VITE_SITE_MAIN_LOGO` / `VITE_SITE_APPLE_LOGO` | Favicon, hero logo, and Apple touch icon paths |
+| `VITE_DESC_HELLO` / `VITE_DESC_TEXT` | Primary greeting heading and description |
+| `VITE_DESC_HELLO_OTHER` / `VITE_DESC_TEXT_OTHER` | Alternate copy shown when clicking the description card |
+| `VITE_SITE_START` / `VITE_SITE_ICP` | Launch date (`YYYY-MM-DD` or `YYYY`) and optional ICP filing number |
+| `VITE_SONG_API` / `VITE_SONG_FALLBACK_API` | Primary and fallback Meting-compatible JSON playlist endpoints (cross-origin audio requires CORS) |
+| `VITE_SONG_SERVER` / `VITE_SONG_TYPE` / `VITE_SONG_ID` | Music platform (e.g. `netease`), source type (`playlist`, `album`, etc.), and ID; leave `VITE_SONG_ID` empty to disable the player |
+
+> On timeout or 5xx responses, requests automatically fall back to `VITE_SONG_FALLBACK_API` (4xx refusals or rate limits do not trigger fallback). Primary playlist responses are cached in `localStorage` for 15 minutes. Gapless playback is enabled automatically when `VITE_SONG_TYPE` is `playlist` or `album`.
+
+### Site Links & Social Links
+
+- **Site links**: Edit [`app/assets/data/siteLinks.json`](./app/assets/data/siteLinks.json). Icons are defined in [`app/utils/icons.ts`](./app/utils/icons.ts) and registered in [`app/components/Links.vue`](./app/components/Links.vue) (`Blog`, `Cloud`, `CompactDisc`, `Compass`, `Book`, `Fire`, `LaptopCode`).
+- **Social links**: Edit [`app/assets/data/socialLinks.json`](./app/assets/data/socialLinks.json), with icon assets stored in `public/images/icon/`.
+
+### Local Wallpapers, Icons & Fonts
+
+- **Default wallpapers**: Place WebP files at `public/images/background{1..N}.webp` and append matching 32px-wide base64 WebP blur thumbnails to [`app/assets/data/bgThumbs.json`](./app/assets/data/bgThumbs.json). Wallpaper count is derived from that array, and portrait variants are cropped automatically via `sharp` during builds.
+- **Site icons**: Stored under `public/images/icon/`.
+- **Fonts**: `public/font/Pacifico-Regular.woff2` (logo character subset) and `public/font/UnidreamLED-Clock.woff2` (monospace clock digits subset); see [`public/font/README.md`](./public/font/README.md) for replacement notes. `HarmonyOS Sans` is loaded asynchronously at low priority after `window.load` so it never blocks first paint.
 
 ### Weather
 
-Weather uses Amap when `VITE_WEATHER_KEY` is configured and falls back to Open-Meteo when needed. Set `VITE_QWEATHER_KEY` and `VITE_QWEATHER_HOST` in the deployment environment to prefer QWeather. Set `VITE_QWEATHER_GEO_HOST` if GeoAPI uses a different host.
+Both this homepage and the companion blog call the same-origin `GET /api/weather/local` endpoint backed by a shared Cloudflare Worker—the browser never calls upstream weather providers directly and needs no API keys:
 
-The browser tries Amap, ipwho.is, and IP.SB in order for IP geolocation. If all lookups fail, it shows weather for Hangzhou. Set `VITE_WEATHER_KEY` to the Amap Web Service key.
+- **Geolocation**: Uses Cloudflare visitor coordinates when available, falls back to IP lookup via IP.SB, and defaults to Hangzhou if all lookups fail.
+- **Weather & caching**: Queries QWeather first and falls back to Open-Meteo. Both the browser and the Worker cache weather for 10 minutes (location names for 6 hours). If all upstream providers fail, the Worker may serve the last successful result for the same coordinates for up to 1 hour.
+- Worker source code and deployment docs live in the blog repository under `infrastructure/weather/`.
 
-### Music
+## Deployment
 
-The player uses APlayer. Configure a JSON playlist endpoint in `.env` that allows cross-origin requests and returns a directly playable HTTP(S) `url` for each track. Track availability depends on the endpoint and music service.
+### Static Hosting (Recommended)
 
-```bash
-# Songs API address
-VITE_SONG_API = "https://api-meting.imsyy.top"
-# Song server ( netease-netease, tencent-qq music )
-VITE_SONG_SERVER = "netease"
-# Playback type ( song-song, playlist-playlist, album-album, search-search, artist-artist )
-# Albums and playlists prepare the next track in the final 30 seconds, or immediately for shorter tracks. Choose list order for continuous albums. Cross-origin audio needs CORS.
-VITE_SONG_TYPE = "playlist"
-# Playback ID
-VITE_SONG_ID = "7452421335"
-```
+`pnpm build` outputs the prerendered site to `.output/public`, ready for **Cloudflare Pages**, **Vercel**, **Netlify**, or any static file host:
 
-### Fonts
+- **Build command**: `pnpm build`
+- **Output directory**: `.output/public`
+- `public/_headers` ships preconfigured caching headers for HTML, immutable `/_nuxt/*` assets, fonts, and images on Cloudflare Pages.
 
-Now using `HarmonyOS Sans` open source font, using font splitting to improve loading speed
-
->Because this site's `CDN` has opened anti-leech, **non-site domain name is not accessible**, please change the font import link to the following content, otherwise **custom fonts will be invalid**
->
->`https://cdn.jsdelivr.net/gh/imsyy/file/font/HarmonyOS_Sans/regular.min.css`
-
-<details>
-<summary>old way</summary>
-
->As Chinese fonts are introduced in this project, Chinese fonts need to be compressed to improve the loading speed of the page (you can also cancel the use of Chinese fonts)
-
-#### Chinese font removal traditional
-
-- Install `Python 3.7` and `pip`
-- Run `pip install fonttools`
-- Download [sc_unicode.txt](https://gist.githubusercontent.com/imaegoo/d64e5088b723c2e02c40985f55ff12db/raw/5ebd2ce49418c73459a9dfe050483409306a6c1d/sc_unicode.txt)
-- Run `pyftsubset font-name.ttf --unicodes-file=sc_unicode.txt`
-
-#### fonts further compressed
-
-- Compile and install ``Google woff2``
+### Docker
 
 ```bash
-sudo apt-get install -y git g++ make
-git clone --recursive https://github.com/google/woff2.git
-cd woff2
-make clean all
+docker build -t home .
+docker run -p 12445:12445 -d home
 ```
 
-- Compress the font again
+Or with Docker Compose:
 
+```bash
+docker compose up -d
 ```
-. /woff2_compress . /font_name.ttf
+
+The multi-stage `Dockerfile` serves `.output/public` with `nginx:alpine` on port `12445` with gzip enabled.
+
+### GitHub Actions
+
+[`.github/workflows/build.yml`](./.github/workflows/build.yml) runs ESLint, `nuxt typecheck`, `pnpm build`, and Playwright E2E tests on every push to `main` and pull request, then uploads `.output/public` as a workflow artifact.
+
+## Project Structure
+
+```text
+├── app/
+│   ├── assets/
+│   │   ├── data/           Site links, social links, wallpaper blur thumbnails
+│   │   └── style/          Global styles and SCSS variables
+│   ├── components/         Wallpaper, clock/weather, Hitokoto, links, music player, settings modal
+│   ├── composables/        State store (useMainStore), site config, and toasts
+│   ├── plugins/            Client interactions (deferred fonts, middle-click preview, custom cursor)
+│   └── utils/              API helpers, weather client, lyric clock, inline SVG icons
+├── public/                 Static assets (icons, local wallpapers, font subsets, _headers, manifest)
+├── scripts/                Local static preview server (serve-static.mjs)
+├── tests/e2e/              Playwright end-to-end tests
+├── nuxt.config.ts          Nuxt 4 config, env injection, and portrait wallpaper build hook
+└── Dockerfile              Multi-stage Docker image for static hosting
 ```
 
-- Eventually the original font can be slow loaded, **load the compressed font first**
+## License & Acknowledgements
 
->For more information, please go to [虹墨空间站](https://www.imaegoo.com/2020/chinese-font-compress/) to view the original article
-
-</details>
-
-### Technology Stack
-
-* [Vue](https://cn.vuejs.org/)
-* [Vite](https://vitejs.cn/vite3-cn/)
-* [Pinia](https://pinia.vuejs.org/zh/)
-* [IconPark](https://iconpark.oceanengine.com/official)
-* [xicons](https://xicons.org/)
-* [Aplayer](https://github.com/nova1751/aplayer)
-
-### API
-
-* [MetingAPI By 武恩赐](https://api.wuenci.com/meting/api/)
-* [搏天 API](https://api.btstu.cn/doc/sjbz.php)
-* [高德开放平台](https://lbs.amap.com/)
-* [Hitokoto 一言](https://hitokoto.cn/)
-
-<a title="SSL" target="_blank" href="https://myssl.com/seal/detail?domain=blog.imsyy.top"><img src="https://img.shields.io/badge/MySSL-安全认证-brightgreen"></a>&nbsp;<a title="CDN" target="_blank" href="https://cdnjs.com/"><img src="https://img.shields.io/badge/CDN-Cloudflare-blue"></a>&nbsp;<a title="Copyright" target="_blank" href="https://imsyy.top/"><img src="https://img.shields.io/badge/Copyright%20%C2%A9%202020--2023-%E7%84%A1%E5%90%8D-red"></a>
+- Licensed under the [MIT License](./LICENSE).
+- Independently maintained rewrite originally forked from the archived [imsyy/home](https://github.com/imsyy/home) project. Thanks to [@imsyy](https://github.com/imsyy) and all upstream contributors.
+- Built with [Nuxt](https://nuxt.com/), [Vue](https://vuejs.org/), [@nova1751/aplayer](https://github.com/nova1751/aplayer), [sharp](https://sharp.pixelplumbing.com/), [Hitokoto](https://hitokoto.cn/), Bing Daily ([bing.biturl.top](https://bing.biturl.top/)), [XXAPI](https://xxapi.cn/), and [ZHUQIY](https://rimg.zhuqiy.top/).
