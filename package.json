@@ -22,7 +22,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@nova1751/aplayer": "1.6.3",
+    "@nova1751/aplayer": "1.6.4",
     "nuxt": "^4.6.4",
     "vue": "^3.5.45"
   },
